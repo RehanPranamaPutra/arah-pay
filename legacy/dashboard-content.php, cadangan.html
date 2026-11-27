@@ -1,0 +1,762 @@
+<?php
+if (session_status() !== PHP_SESSION_ACTIVE) {
+    session_start();
+}
+
+if (empty($_SESSION['arahpay_authenticated']) ||
+    $_SESSION['arahpay_authenticated'] !== true) {
+    header('Location: login.php');
+    exit;
+}
+?>
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PT Arah Energi | Sistem Penggajian</title>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+:root {
+  --green:#258565;
+  --green-dark:#17664b;
+  --pale:#e9f5ef;
+  --bg:#f5f7f6;
+  --line:#e4ebe7;
+  --ink:#24352e;
+  --muted:#819088;
+  --orange:#eaa36b;
+}
+* { box-sizing:border-box; }
+body {
+  margin:0;background:var(--bg);color:var(--ink);
+  font:14px "Segoe UI",Arial,sans-serif;
+}
+button,input,select { font:inherit; }
+button { cursor:pointer; }
+.app { min-height:100vh; }
+.sidebar {
+  position:fixed;inset:0 auto 0 0;width:225px;
+  background:#fff;border-right:1px solid var(--line);
+  padding:24px 15px;display:flex;flex-direction:column;
+  z-index:5;
+}
+.brand {
+  display:flex;align-items:center;gap:10px;
+  padding:0 8px 24px;border-bottom:1px solid var(--line);
+}
+.logo {
+  width:40px;height:40px;border-radius:12px;
+  display:grid;place-items:center;background:var(--green);
+  color:#fff;font-size:21px;font-weight:bold;
+}
+.brand b { font-size:15px; }
+.brand small { display:block;color:var(--muted);margin-top:4px; }
+.menu-label {
+  margin:24px 10px 10px;color:#a0aaa4;
+  font-size:10px;letter-spacing:1.5px;font-weight:bold;
+}
+.nav { display:grid;gap:5px; }
+.nav button {
+  border:0;background:transparent;text-align:left;
+  padding:12px;border-radius:10px;color:#68776f;
+}
+.nav button:hover,.nav button.active {
+  background:var(--pale);color:var(--green-dark);
+}
+.nav-icon { display:inline-block;width:27px; }
+.sidebar-note {
+  margin-top:auto;padding:14px;background:#f6faf7;
+  border:1px solid var(--line);border-radius:12px;
+  line-height:1.7;font-size:12px;
+}
+.sidebar-note p { margin:4px 0 0;color:var(--muted); }
+main { margin-left:225px;min-width:0; }
+.topbar {
+  height:72px;position:sticky;top:0;z-index:3;
+  background:#ffffffed;border-bottom:1px solid var(--line);
+  display:flex;align-items:center;justify-content:space-between;
+  padding:0 28px;backdrop-filter:blur(10px);
+}
+.topbar h1 { margin:0;font-size:19px; }
+.profile { color:#65736b;font-size:12px; }
+.avatar {
+  display:inline-grid;place-items:center;width:32px;height:32px;
+  border-radius:50%;background:var(--pale);color:var(--green);
+  margin-right:8px;font-weight:bold;vertical-align:middle;
+}
+.content { padding:26px 28px;max-width:1600px;margin:auto; }
+.page { display:none; }
+.page.active { display:block; }
+.heading {
+  display:flex;justify-content:space-between;align-items:flex-end;
+  gap:15px;margin-bottom:20px;
+}
+.eyebrow { font-size:11px;color:var(--muted);letter-spacing:1px; }
+.heading h2 { font-size:24px;margin:7px 0; }
+.heading p { color:var(--muted);font-size:12px;margin:0; }
+.panel,.stat {
+  background:#fff;border:1px solid var(--line);
+  border-radius:14px;box-shadow:0 5px 20px #263c3008;
+}
+.panel { overflow:hidden;margin-bottom:17px; }
+.panel-head {
+  padding:17px 19px;display:flex;align-items:center;
+  justify-content:space-between;gap:12px;flex-wrap:wrap;
+}
+.panel-head h3 { margin:0;font-size:14px; }
+.panel-head p { margin:5px 0 0;font-size:11px;color:var(--muted); }
+.panel-body { padding:0 19px 19px; }
+.stats {
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:14px;margin-bottom:17px;
+}
+.stats.five { grid-template-columns:repeat(5,minmax(0,1fr)); }
+.stat { padding:17px;min-width:0; }
+.stat-head {
+  display:flex;justify-content:space-between;align-items:center;
+  color:#718077;font-size:12px;gap:6px;
+}
+.symbol {
+  width:34px;height:34px;flex-shrink:0;border-radius:11px;
+  background:var(--pale);display:grid;place-items:center;
+  color:var(--green);font-size:17px;
+}
+.stat h3 { font-size:23px;margin:13px 0 5px;overflow-wrap:anywhere; }
+.stat small { color:var(--muted);font-size:11px; }
+.columns {
+  display:grid;grid-template-columns:1fr 1fr;
+  gap:15px;margin-bottom:17px;
+}
+.btn {
+  border:1px solid var(--line);background:#fff;color:#53645b;
+  padding:10px 13px;border-radius:9px;font-weight:600;
+}
+.btn.primary { background:var(--green);color:#fff;border-color:var(--green); }
+.btn.soft { background:var(--pale);color:var(--green-dark);border-color:transparent; }
+.btn:hover { filter:brightness(.97); }
+.toolbar { display:flex;align-items:center;gap:8px;flex-wrap:wrap; }
+.toolbar input,.toolbar select {
+  padding:10px 12px;border:1px solid var(--line);
+  border-radius:9px;background:#fff;max-width:100%;
+}
+.formgrid {
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;
+}
+.field { display:flex;flex-direction:column;gap:7px;min-width:0; }
+.field label { font-size:12px;color:#6e7b74;font-weight:600; }
+.field input,.field select {
+  width:100%;min-width:0;border:1px solid #dfe8e3;
+  border-radius:9px;padding:11px 12px;background:#fff;color:#33453c;
+}
+.field input:focus,.field select:focus {
+  outline:none;border-color:#80bba0;box-shadow:0 0 0 3px #eaf6ef;
+}
+.actions { display:flex;gap:8px;margin-top:16px;flex-wrap:wrap; }
+.notice {
+  padding:12px 14px;background:#edf7f1;color:#4c7661;
+  border-radius:10px;margin-bottom:16px;font-size:12px;line-height:1.6;
+}
+.hint { font-size:11px;line-height:1.6;color:var(--muted);margin-top:12px; }
+.tablewrap { overflow:auto; }
+table { width:100%;border-collapse:collapse;white-space:nowrap; }
+th {
+  text-align:left;background:#f7f9f8;color:#7a8780;
+  font-size:11px;padding:12px 14px;font-weight:650;
+  border-bottom:1px solid var(--line);
+}
+td {
+  font-size:12px;padding:12px 14px;
+  border-bottom:1px solid #edf1ee;color:#526158;
+}
+tbody tr:hover { background:#fbfdfb; }
+.empty { text-align:center;padding:28px!important;color:#9ba69f!important; }
+.pill {
+  display:inline-block;border-radius:20px;padding:4px 8px;
+  background:var(--pale);color:#247b59;font-size:10px;font-weight:650;
+}
+.pill.orange { background:#fff0e3;color:#ad6b33; }
+.pill.gray { background:#f0f3f1;color:#748078; }
+.danger { border:0;background:none;color:#b86d50; }
+.chart { display:grid;gap:15px;padding:17px 0; }
+.chart-row {
+  display:grid;grid-template-columns:100px 1fr auto;
+  align-items:center;gap:9px;font-size:11px;color:#68766e;
+}
+.track { height:13px;background:#f0f4f1;border-radius:20px;overflow:hidden; }
+.fill { height:100%;border-radius:20px;background:var(--green); }
+.fill.orange { background:var(--orange); }
+.value { font-weight:650;color:var(--ink); }
+.donut-row { display:flex;align-items:center;gap:22px;min-height:180px; }
+.donut {
+  width:145px;height:145px;flex-shrink:0;border-radius:50%;
+  background:conic-gradient(var(--green) 0 70%,var(--orange) 70% 88%,#a9c9bd 88%);
+  display:grid;place-items:center;position:relative;
+}
+.donut:after {
+  content:"";position:absolute;width:90px;height:90px;
+  background:white;border-radius:50%;
+}
+.donut-center { position:relative;z-index:1;text-align:center;max-width:100px; }
+.donut-center strong { display:block;font-size:12px;overflow-wrap:anywhere; }
+.donut-center span { font-size:10px;color:var(--muted); }
+.legend { display:grid;gap:13px;flex:1;font-size:11px;min-width:0; }
+.legend div { display:flex;justify-content:space-between;gap:8px; }
+.dot { display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:6px; }
+.green { background:var(--green); }
+.orange-dot { background:var(--orange); }
+.teal { background:#a9c9bd; }
+.foot { text-align:center;color:#a1aaa5;font-size:11px;margin:25px 0 0; }
+@media(max-width:1150px) {
+  .stats.five { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .stats { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .columns { grid-template-columns:1fr; }
+}
+@media(max-width:700px) {
+  .sidebar { width:68px;padding:14px 8px; }
+  .brand { padding:0 6px 20px; }
+  .brand>div:last-child,.menu-label,.nav .nav-text,.sidebar-note { display:none; }
+  .nav button { text-align:center;padding:13px 2px; }
+  .nav-icon { width:auto; }
+  main { margin-left:68px; }
+  .topbar { padding:0 13px; }
+  .profile { font-size:0; }
+  .content { padding:15px 10px; }
+  .heading { align-items:flex-start;flex-direction:column; }
+  .stats,.stats.five { grid-template-columns:repeat(2,minmax(0,1fr));gap:8px; }
+  .stat { padding:12px; }
+  .stat h3 { font-size:18px; }
+  .formgrid { grid-template-columns:1fr; }
+  .donut-row { flex-direction:column;align-items:flex-start; }
+  .chart-row { grid-template-columns:78px 1fr; }
+  .value { grid-column:2; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+<aside class="sidebar">
+  <div class="brand">
+    <div class="logo">A</div>
+    <div><b>PT Arah Energi</b><small>Sistem Penggajian</small></div>
+  </div>
+  <div class="menu-label">MENU UTAMA</div>
+  <nav class="nav">
+    <button class="active" data-page="dashboard"><span class="nav-icon">▦</span><span class="nav-text">Dasbor</span></button>
+    <button data-page="pekerja"><span class="nav-icon">♙</span><span class="nav-text">Data Pekerja</span></button>
+    <button data-page="presensi"><span class="nav-icon">◷</span><span class="nav-text">Presensi & Lembur</span></button>
+    <button data-page="kasbon"><span class="nav-icon">↗</span><span class="nav-text">Kasbon</span></button>
+    <button data-page="potongan"><span class="nav-icon">−</span><span class="nav-text">Potongan Lainnya</span></button>
+    <button data-page="penggajian"><span class="nav-icon">▤</span><span class="nav-text">Penggajian</span></button>
+    <button data-page="laporan"><span class="nav-icon">▧</span><span class="nav-text">Laporan Gaji</span></button>
+  </nav>
+  <div class="sidebar-note">
+    <b>Butuh Bantuan?</b>
+    <p>Sistem informasi penggajian pekerja harian PT Arah Energi Indonesia.</p>
+  </div>
+</aside>
+
+<main>
+<header class="topbar">
+  <h1 id="pageTitle">Dasbor</h1>
+  <div class="profile"><span class="avatar">A</span>Administrasi · PT Arah Energi</div>
+</header>
+
+<div class="content">
+<!-- DASBOR -->
+<section class="page active" id="page-dashboard">
+  <div class="heading">
+    <div><div class="eyebrow">RINGKASAN PENGGAJIAN</div>
+    <h2>Dasbor</h2><p>Ringkasan data pekerja dan penggajian.</p></div>
+    <div class="toolbar"><label for="dashMonth">Periode:</label><input type="month" id="dashMonth"></div>
+  </div>
+  <div class="stats five">
+    <div class="stat"><div class="stat-head">Total Pekerja <span class="symbol">♙</span></div><h3 id="sWorkers">0</h3><small id="sActive">Pekerja terdaftar</small></div>
+    <div class="stat"><div class="stat-head">Total Gaji Kotor <span class="symbol">▤</span></div><h3 id="sGross">Rp0</h3><small>Gaji sebelum potongan</small></div>
+    <div class="stat"><div class="stat-head">Total Potongan <span class="symbol">↘</span></div><h3 id="sDeduct">Rp0</h3><small>Kasbon dan potongan lainnya</small></div>
+    <div class="stat"><div class="stat-head">Gaji Bersih <span class="symbol">▣</span></div><h3 id="sNet">Rp0</h3><small>Setelah dikurangi potongan</small></div>
+    <div class="stat"><div class="stat-head">Slip Gaji <span class="symbol">✓</span></div><h3 id="sSlips">0</h3><small>Pekerja pada periode ini</small></div>
+  </div>
+  <div class="columns">
+    <div class="panel">
+      <div class="panel-head"><div><h3>Rincian Gaji</h3><p>Komposisi gaji periode terpilih</p></div></div>
+      <div class="panel-body">
+        <div class="donut-row">
+          <div class="donut" id="salaryDonut"><div class="donut-center"><strong id="donutGross">Rp0</strong><span>Gaji Kotor</span></div></div>
+          <div class="legend" id="salaryLegend"></div>
+        </div>
+        <div class="notice" id="grossInsight">Ringkasan akan muncul setelah data tersedia.</div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><div><h3>Pendapatan vs Potongan</h3><p>Perbandingan nominal penggajian</p></div></div>
+      <div class="panel-body">
+        <div class="chart" id="earningsChart"></div>
+        <div class="notice" id="deductInsight">Belum ada data potongan.</div>
+      </div>
+    </div>
+  </div>
+  <div class="panel">
+    <div class="panel-head"><div><h3>Slip Gaji Terbaru</h3><p>Ringkasan penggajian pekerja</p></div><button class="btn soft" onclick="showPage('laporan')">Lihat Laporan →</button></div>
+    <div class="tablewrap"><table><thead><tr><th>Nama Pekerja</th><th>NIK</th><th>Jabatan</th><th>Periode</th><th>Gaji Kotor</th><th>Potongan</th><th>Gaji Bersih</th><th>Status</th></tr></thead><tbody id="recentPay"></tbody></table></div>
+  </div>
+</section>
+
+<!-- DATA PEKERJA -->
+<section class="page" id="page-pekerja">
+  <div class="heading"><div><div class="eyebrow">DATA MASTER</div><h2>Data Pekerja</h2><p>Impor data dari Excel atau tambahkan pekerja secara manual.</p></div></div>
+  <div class="panel">
+    <div class="panel-head"><div><h3>Input Data Pekerja</h3><p>Kolom bertanda * wajib diisi.</p></div></div>
+    <div class="panel-body">
+      <form id="workerForm">
+        <input type="hidden" id="wid">
+        <div class="formgrid">
+          <div class="field"><label>Nama pekerja *</label><input id="wname" required placeholder="Nama lengkap"></div>
+          <div class="field"><label>NIK *</label><input id="wnik" required placeholder="Nomor NIK" inputmode="numeric"></div>
+          <div class="field"><label>Alamat</label><input id="waddress" placeholder="Alamat pekerja"></div>
+          <div class="field"><label>Jabatan *</label><select id="wrole" required><option value="">Pilih jabatan</option><option>Welder</option><option>Elektrik</option><option>Tukang</option><option>Helper</option><option>Administrasi</option><option>Supervisor</option><option>Lainnya</option></select></div>
+          <div class="field"><label>Gaji harian (Rp) *</label><input id="wwage" type="number" min="0" required placeholder="Contoh: 150000"></div>
+          <div class="field"><label>Status</label><select id="wstatus"><option>Aktif</option><option>Nonaktif</option></select></div>
+        </div>
+        <div class="actions"><button class="btn primary" type="submit" id="wsubmit">Simpan Pekerja</button><button class="btn" type="button" onclick="resetWorker()">Bersihkan Form</button></div>
+      </form>
+      <div class="hint">Excel: gunakan kolom Nama, NIK, dan Alamat. Jabatan dan gaji harian dapat dilengkapi melalui formulir ini.</div>
+    </div>
+  </div>
+  <div class="panel">
+    <div class="panel-head"><div><h3>Daftar Pekerja</h3><p id="wcaption">0 pekerja terdaftar</p></div>
+      <div class="toolbar"><input id="wsearch" placeholder="Cari nama atau NIK..."><label class="btn" for="excelFile">↑ Impor Excel</label><input type="file" id="excelFile" accept=".xlsx,.xls,.csv" hidden><button class="btn" onclick="downloadTemplate()">Unduh Template</button></div>
+    </div>
+    <div class="tablewrap"><table><thead><tr><th>No.</th><th>Nama</th><th>NIK</th><th>Alamat</th><th>Jabatan</th><th>Gaji Harian</th><th>Status</th><th>Aksi</th></tr></thead><tbody id="workers"></tbody></table></div>
+  </div>
+</section>
+
+<!-- PRESENSI -->
+<section class="page" id="page-presensi">
+  <div class="heading"><div><div class="eyebrow">KEHADIRAN PEKERJA</div><h2>Presensi & Lembur</h2><p>Catat jam kerja dan lembur harian pekerja.</p></div><div class="toolbar"><input type="month" id="attMonth"><button class="btn" onclick="exportAtt()">Ekspor CSV</button></div></div>
+  <div class="panel">
+    <div class="panel-head"><div><h3>Input Presensi Harian</h3><p>Masukkan waktu lembur jika pekerja melakukan lembur.</p></div></div>
+    <div class="panel-body">
+      <form id="attForm">
+        <input type="hidden" id="aid">
+        <div class="formgrid">
+          <div class="field"><label>Tanggal *</label><input id="adate" type="date" required></div>
+          <div class="field"><label>Nama pekerja *</label><select id="aworker" required></select></div>
+          <div class="field"><label>Status kehadiran</label><select id="astatus"><option>Hadir</option><option>Izin</option><option>Sakit</option><option>Alpa</option></select></div>
+          <div class="field"><label>Jam masuk</label><input id="ain" type="time" value="08:00"></div>
+          <div class="field"><label>Jam pulang</label><input id="aout" type="time" value="17:00"></div>
+          <div class="field"><label>Catatan</label><input id="anote" placeholder="Opsional"></div>
+          <div class="field"><label>Mulai lembur</label><input id="aotstart" type="time"></div>
+          <div class="field"><label>Selesai lembur</label><input id="aotend" type="time"></div>
+        </div>
+        <div class="actions"><button class="btn primary" type="submit" id="asubmit">Simpan Presensi</button><button class="btn" type="button" onclick="resetAtt()">Bersihkan Form</button></div>
+      </form>
+      <div class="hint">Catatan: perhitungan gaji saat ini menggunakan gaji harian berdasarkan jumlah hari hadir. Aturan tarif lembur perlu disesuaikan dengan kebijakan perusahaan.</div>
+    </div>
+  </div>
+  <div class="panel">
+    <div class="panel-head"><div><h3>Daftar Presensi</h3><p id="attcaption">Catatan presensi</p></div><input id="asearch" placeholder="Cari nama pekerja..."></div>
+    <div class="tablewrap"><table><thead><tr><th>Tanggal</th><th>Nama</th><th>Jabatan</th><th>Masuk</th><th>Pulang</th><th>Total Jam</th><th>Mulai Lembur</th><th>Selesai Lembur</th><th>Durasi Lembur</th><th>Status</th><th>Aksi</th></tr></thead><tbody id="atts"></tbody></table></div>
+  </div>
+</section>
+
+<!-- KASBON -->
+<section class="page" id="page-kasbon">
+  <div class="heading"><div><div class="eyebrow">PINJAMAN PEKERJA</div><h2>Kasbon</h2><p>Catat kasbon yang akan diperhitungkan sebagai potongan gaji.</p></div></div>
+  <div class="panel">
+    <div class="panel-head"><h3>Input Kasbon</h3></div>
+    <div class="panel-body">
+      <form id="kasForm"><div class="formgrid">
+        <div class="field"><label>Tanggal *</label><input id="kdate" type="date" required></div>
+        <div class="field"><label>Nama pekerja *</label><select id="kworker" required></select></div>
+        <div class="field"><label>Jumlah kasbon (Rp) *</label><input id="kamount" type="number" min="1" required></div>
+        <div class="field"><label>Keterangan</label><input id="knote" placeholder="Contoh: kasbon mingguan"></div>
+      </div><div class="actions"><button class="btn primary">Simpan Kasbon</button></div></form>
+    </div>
+  </div>
+  <div class="panel"><div class="panel-head"><h3>Riwayat Kasbon</h3></div><div class="tablewrap"><table><thead><tr><th>Tanggal</th><th>Nama</th><th>Jumlah</th><th>Keterangan</th><th>Aksi</th></tr></thead><tbody id="kasrows"></tbody></table></div></div>
+</section>
+
+<!-- POTONGAN -->
+<section class="page" id="page-potongan">
+  <div class="heading"><div><div class="eyebrow">POTONGAN GAJI</div><h2>Potongan Lainnya</h2><p>Catat potongan selain kasbon untuk masing-masing pekerja.</p></div></div>
+  <div class="panel">
+    <div class="panel-head"><h3>Input Potongan</h3></div>
+    <div class="panel-body">
+      <form id="dedForm"><div class="formgrid">
+        <div class="field"><label>Tanggal *</label><input id="ddate" type="date" required></div>
+        <div class="field"><label>Nama pekerja *</label><select id="dworker" required></select></div>
+        <div class="field"><label>Jenis potongan *</label><input id="dtype" required placeholder="Contoh: potongan lainnya"></div>
+        <div class="field"><label>Jumlah potongan (Rp) *</label><input id="damount" type="number" min="1" required></div>
+        <div class="field"><label>Keterangan</label><input id="dnote" placeholder="Opsional"></div>
+      </div><div class="actions"><button class="btn primary">Simpan Potongan</button></div></form>
+    </div>
+  </div>
+  <div class="panel"><div class="panel-head"><h3>Riwayat Potongan</h3></div><div class="tablewrap"><table><thead><tr><th>Tanggal</th><th>Nama</th><th>Jenis</th><th>Keterangan</th><th>Jumlah</th><th>Aksi</th></tr></thead><tbody id="dedrows"></tbody></table></div></div>
+</section>
+
+<!-- PENGGAJIAN -->
+<section class="page" id="page-penggajian">
+  <div class="heading"><div><div class="eyebrow">PERHITUNGAN GAJI</div><h2>Penggajian</h2><p>Gaji kotor = gaji harian × hari hadir. Gaji bersih = gaji kotor − potongan.</p></div><div class="toolbar"><input type="month" id="payMonth"><button class="btn" onclick="exportPay()">Ekspor CSV</button></div></div>
+  <div class="notice">Perhitungan lembur belum ditambahkan ke gaji secara otomatis. Tetapkan tarif dan aturan lembur perusahaan sebelum digunakan untuk pembayaran nyata.</div>
+  <div class="panel"><div class="panel-head"><h3>Rincian Penggajian</h3></div><div class="tablewrap"><table><thead><tr><th>Nama</th><th>Jabatan</th><th>Hari Hadir</th><th>Jam Lembur</th><th>Gaji Kotor</th><th>Kasbon</th><th>Potongan Lain</th><th>Gaji Bersih</th></tr></thead><tbody id="payrows"></tbody></table></div></div>
+</section>
+
+<!-- LAPORAN -->
+<section class="page" id="page-laporan">
+  <div class="heading"><div><div class="eyebrow">REKAPITULASI</div><h2>Laporan Gaji</h2><p>Rekap gaji pekerja berdasarkan periode bulanan.</p></div><div class="toolbar"><input type="month" id="repMonth"><button class="btn primary" onclick="exportPay()">Ekspor CSV</button></div></div>
+  <div class="stats">
+    <div class="stat"><div class="stat-head">Total Gaji Kotor</div><h3 id="rgross">Rp0</h3></div>
+    <div class="stat"><div class="stat-head">Total Kasbon</div><h3 id="rkas">Rp0</h3></div>
+    <div class="stat"><div class="stat-head">Potongan Lainnya</div><h3 id="rded">Rp0</h3></div>
+    <div class="stat"><div class="stat-head">Total Gaji Bersih</div><h3 id="rnet">Rp0</h3></div>
+  </div>
+  <div class="panel"><div class="panel-head"><h3>Rincian Laporan</h3><p id="repcaption"></p></div><div class="tablewrap"><table><thead><tr><th>Nama</th><th>NIK</th><th>Jabatan</th><th>Hari Hadir</th><th>Jam Lembur</th><th>Gaji Kotor</th><th>Total Potongan</th><th>Gaji Bersih</th></tr></thead><tbody id="reprows"></tbody></table></div></div>
+</section>
+<div class="foot">© <span id="year"></span> PT Arah Energi Indonesia · Sistem Informasi Penggajian</div>
+</div>
+</main>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const money = n => new Intl.NumberFormat('id-ID',{style:'currency',currency:'IDR',maximumFractionDigits:0}).format(n||0);
+const today = () => new Date().toLocaleDateString('sv-SE');
+const monthNow = () => today().slice(0,7);
+const uid = () => Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const escapeHTML = s => String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const monthMatch = (date,month) => String(date||'').slice(0,7)===month;
+let db;
+try {
+  db = JSON.parse(localStorage.getItem('arahEnergiPayroll')) || {};
+} catch(e) { db = {}; }
+db.workers = db.workers || [];
+db.atts = db.atts || [];
+db.kas = db.kas || [];
+db.deds = db.deds || [];
+
+function save() {
+  try { localStorage.setItem('arahEnergiPayroll',JSON.stringify(db)); }
+  catch(e) { alert('Penyimpanan browser penuh atau tidak tersedia. Ekspor data dan coba lagi.'); }
+  refresh();
+}
+function person(id) { return db.workers.find(w=>w.id===id); }
+function personName(id) { return person(id)?.name || 'Pekerja tidak ditemukan'; }
+function personRole(id) { return person(id)?.role || '-'; }
+function hoursBetween(start,end) {
+  if(!start||!end) return 0;
+  let [h1,m1]=start.split(':').map(Number),[h2,m2]=end.split(':').map(Number);
+  let diff=h2*60+m2-(h1*60+m1);
+  if(diff<0) diff+=1440;
+  return Math.max(0,diff/60);
+}
+function fmtHours(n) { return n.toLocaleString('id-ID',{maximumFractionDigits:2})+' jam'; }
+function workHours(a) { return Math.max(0,hoursBetween(a.in,a.out)); }
+function overtime(a) {
+  if(a.status!=='Hadir') return 0;
+  if(a.otStart&&a.otEnd) return hoursBetween(a.otStart,a.otEnd);
+  return Math.max(0,workHours(a)-8);
+}
+function totalKas(wid,m) {
+  return db.kas.filter(x=>x.wid===wid&&monthMatch(x.date,m)).reduce((s,x)=>s+Number(x.amount||0),0);
+}
+function totalDed(wid,m) {
+  return db.deds.filter(x=>x.wid===wid&&monthMatch(x.date,m)).reduce((s,x)=>s+Number(x.amount||0),0);
+}
+function payroll(month) {
+  return db.workers.filter(w=>w.status!=='Nonaktif').map(w=>{
+    const attendance=db.atts.filter(a=>a.wid===w.id&&monthMatch(a.date,month)&&a.status==='Hadir');
+    const days=attendance.length;
+    const ot=attendance.reduce((s,a)=>s+overtime(a),0);
+    const gross=days*Number(w.wage||0);
+    const kas=totalKas(w.id,month),ded=totalDed(w.id,month);
+    return {w,days,overtime:ot,gross,kas,ded,net:Math.max(0,gross-kas-ded)};
+  });
+}
+function fillWorkerSelect(id) {
+  const el=$(id),old=el.value;
+  el.innerHTML='<option value="">Pilih pekerja</option>'+db.workers.filter(w=>w.status!=='Nonaktif').map(w=>`<option value="${w.id}">${escapeHTML(w.name)} — ${escapeHTML(w.nik)}</option>`).join('');
+  if(db.workers.some(w=>w.id===old&&w.status!=='Nonaktif')) el.value=old;
+}
+function showPage(name) {
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  $('page-'+name).classList.add('active');
+  document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===name));
+  const titles={dashboard:'Dasbor',pekerja:'Data Pekerja',presensi:'Presensi & Lembur',kasbon:'Kasbon',potongan:'Potongan Lainnya',penggajian:'Penggajian',laporan:'Laporan Gaji'};
+  $('pageTitle').textContent=titles[name]||'Dasbor';
+  window.scrollTo(0,0);
+  refresh();
+}
+document.querySelectorAll('.nav button').forEach(b=>b.addEventListener('click',()=>showPage(b.dataset.page)));
+
+function resetWorker() {
+  $('workerForm').reset();$('wid').value='';
+  $('wsubmit').textContent='Simpan Pekerja';
+}
+$('workerForm').addEventListener('submit',e=>{
+  e.preventDefault();
+  const id=$('wid').value;
+  const name=$('wname').value.trim();
+  const nik=$('wnik').value.trim();
+  if(db.workers.some(w=>w.nik===nik&&w.id!==id)) {
+    alert('NIK sudah terdaftar. Periksa kembali data pekerja.');return;
+  }
+  const data={
+    id:id||uid(),name,nik,address:$('waddress').value.trim(),
+    role:$('wrole').value,wage:Number($('wwage').value),
+    status:$('wstatus').value
+  };
+  if(id) db.workers=db.workers.map(w=>w.id===id?data:w);
+  else db.workers.push(data);
+  resetWorker();save();
+});
+function editWorker(id) {
+  const w=person(id);if(!w)return;
+  showPage('pekerja');
+  $('wid').value=w.id;$('wname').value=w.name;$('wnik').value=w.nik;
+  $('waddress').value=w.address||'';$('wrole').value=w.role||'';
+  $('wwage').value=w.wage||0;$('wstatus').value=w.status||'Aktif';
+  $('wsubmit').textContent='Simpan Perubahan';
+}
+function deleteWorker(id) {
+  if(!confirm('Hapus pekerja ini? Catatan presensi, kasbon, dan potongannya juga akan dihapus.'))return;
+  db.workers=db.workers.filter(w=>w.id!==id);
+  db.atts=db.atts.filter(a=>a.wid!==id);
+  db.kas=db.kas.filter(a=>a.wid!==id);
+  db.deds=db.deds.filter(a=>a.wid!==id);
+  save();
+}
+function renderWorkers() {
+  const q=$('wsearch').value.toLowerCase();
+  const rows=db.workers.filter(w=>(w.name+' '+w.nik+' '+(w.address||'')).toLowerCase().includes(q));
+  $('wcaption').textContent=rows.length+' pekerja ditampilkan · '+db.workers.length+' total';
+  $('workers').innerHTML=rows.map((w,i)=>`<tr>
+    <td>${i+1}</td><td><b>${escapeHTML(w.name)}</b></td><td>${escapeHTML(w.nik)}</td>
+    <td>${escapeHTML(w.address||'-')}</td><td>${escapeHTML(w.role||'-')}</td>
+    <td>${money(w.wage)}</td><td><span class="pill ${w.status==='Aktif'?'':'gray'}">${escapeHTML(w.status)}</span></td>
+    <td><button class="btn" onclick="editWorker('${w.id}')">Edit</button>
+    <button class="danger" onclick="deleteWorker('${w.id}')">Hapus</button></td></tr>`).join('')
+    ||'<tr><td class="empty" colspan="8">Belum ada data pekerja.</td></tr>';
+}
+$('wsearch').addEventListener('input',renderWorkers);
+
+$('excelFile').addEventListener('change',async e=>{
+  const file=e.target.files[0];if(!file)return;
+  if(!window.XLSX) {
+    alert('Pustaka Excel belum termuat. Periksa koneksi internet lalu coba lagi.');
+    e.target.value='';return;
+  }
+  try {
+    const data=await file.arrayBuffer();
+    const workbook=XLSX.read(data,{type:'array'});
+    const sheet=workbook.Sheets[workbook.SheetNames[0]];
+    const rows=XLSX.utils.sheet_to_json(sheet,{defval:'',raw:false});
+    let added=0,updated=0,skipped=0;
+    for(const row of rows) {
+      const norm={};
+      Object.keys(row).forEach(k=>norm[k.toLowerCase().replace(/[\s/_-]/g,'')]=row[k]);
+      const name=String(norm.nama||norm.namapekerja||'').trim();
+      const nik=String(norm.nik||norm.idpekerja||'').trim();
+      const address=String(norm.alamat||'').trim();
+      if(!name||!nik){skipped++;continue;}
+      const old=db.workers.find(w=>String(w.nik).trim()===nik);
+      if(old) {
+        old.name=name;old.nik=nik;old.address=address;updated++;
+      } else {
+        db.workers.push({id:uid(),name,nik,address,role:'',wage:0,status:'Aktif'});
+        added++;
+      }
+    }
+    save();
+    alert('Impor selesai.\nData baru: '+added+'\nData diperbarui: '+updated+'\nBaris dilewati: '+skipped+'\n\nLengkapi jabatan dan gaji harian melalui menu Edit.');
+  } catch(err) {
+    alert('File tidak dapat dibaca. Pastikan Excel memiliki kolom Nama, NIK, dan Alamat.');
+  }
+  e.target.value='';
+});
+function downloadTemplate() {
+  const csvText='\ufeffNama,NIK,Alamat\nContoh Nama,0000000000000000,Alamat pekerja\n';
+  const blob=new Blob([csvText],{type:'text/csv;charset=utf-8;'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');a.href=url;a.download='Template_Data_Pekerja.csv';a.click();
+  URL.revokeObjectURL(url);
+}
+function resetAtt() {
+  $('attForm').reset();$('aid').value='';$('adate').value=today();
+  $('ain').value='08:00';$('aout').value='17:00';
+  $('aotstart').value='';$('aotend').value='';
+  $('asubmit').textContent='Simpan Presensi';
+}
+$('attForm').addEventListener('submit',e=>{
+  e.preventDefault();
+  const id=$('aid').value,wid=$('aworker').value,date=$('adate').value;
+  if(!wid){alert('Pilih pekerja terlebih dahulu.');return;}
+  if(db.atts.some(a=>a.wid===wid&&a.date===date&&a.id!==id)) {
+    alert('Presensi pekerja pada tanggal tersebut sudah ada. Silakan edit catatan yang sudah ada.');return;
+  }
+  const otStart=$('aotstart').value,otEnd=$('aotend').value;
+  if((otStart&&!otEnd)||(!otStart&&otEnd)) {
+    alert('Isi kedua waktu lembur atau kosongkan keduanya.');return;
+  }
+  const a={
+    id:id||uid(),date,wid,status:$('astatus').value,
+    in:$('ain').value,out:$('aout').value,otStart,otEnd,
+    note:$('anote').value.trim()
+  };
+  if(a.status==='Hadir'&&(!a.in||!a.out)) {
+    alert('Isi jam masuk dan jam pulang.');return;
+  }
+  if(id)db.atts=db.atts.map(x=>x.id===id?a:x);
+  else db.atts.push(a);
+  resetAtt();save();
+});
+function editAtt(id) {
+  const a=db.atts.find(x=>x.id===id);if(!a)return;
+  showPage('presensi');$('aid').value=id;$('adate').value=a.date;
+  $('aworker').value=a.wid;$('astatus').value=a.status;
+  $('ain').value=a.in||'';$('aout').value=a.out||'';
+  $('aotstart').value=a.otStart||'';$('aotend').value=a.otEnd||'';
+  $('anote').value=a.note||'';$('asubmit').textContent='Simpan Perubahan';
+}
+function deleteAtt(id) {
+  if(confirm('Hapus catatan presensi ini?')) {
+    db.atts=db.atts.filter(a=>a.id!==id);save();
+  }
+}
+function renderAtt() {
+  const m=$('attMonth').value||monthNow(),q=$('asearch').value.toLowerCase();
+  const rows=db.atts.filter(a=>monthMatch(a.date,m)&&personName(a.wid).toLowerCase().includes(q)).sort((a,b)=>b.date.localeCompare(a.date));
+  $('attcaption').textContent=rows.length+' catatan · '+fmtHours(rows.reduce((s,a)=>s+overtime(a),0))+' total lembur';
+  $('atts').innerHTML=rows.map(a=>`<tr><td>${escapeHTML(a.date)}</td>
+    <td><b>${escapeHTML(personName(a.wid))}</b></td><td>${escapeHTML(personRole(a.wid))}</td>
+    <td>${escapeHTML(a.in||'-')}</td><td>${escapeHTML(a.out||'-')}</td>
+    <td>${a.status==='Hadir'?fmtHours(workHours(a)):'-'}</td>
+    <td>${escapeHTML(a.otStart||'-')}</td><td>${escapeHTML(a.otEnd||'-')}</td>
+    <td>${overtime(a)>0?'<span class="pill orange">'+fmtHours(overtime(a))+'</span>':'-'}</td>
+    <td><span class="pill ${a.status==='Hadir'?'':'gray'}">${escapeHTML(a.status)}</span></td>
+    <td><button class="btn" onclick="editAtt('${a.id}')">Edit</button> <button class="danger" onclick="deleteAtt('${a.id}')">Hapus</button></td></tr>`).join('')
+    ||'<tr><td class="empty" colspan="11">Belum ada catatan presensi pada periode ini.</td></tr>';
+}
+$('asearch').addEventListener('input',renderAtt);
+$('attMonth').addEventListener('change',renderAtt);
+
+$('kasForm').addEventListener('submit',e=>{
+  e.preventDefault();
+  db.kas.push({id:uid(),date:$('kdate').value,wid:$('kworker').value,amount:Number($('kamount').value),note:$('knote').value.trim()});
+  $('kasForm').reset();$('kdate').value=today();save();
+});
+$('dedForm').addEventListener('submit',e=>{
+  e.preventDefault();
+  db.deds.push({id:uid(),date:$('ddate').value,wid:$('dworker').value,amount:Number($('damount').value),type:$('dtype').value.trim(),note:$('dnote').value.trim()});
+  $('dedForm').reset();$('ddate').value=today();save();
+});
+function deleteItem(list,id) {
+  if(confirm('Hapus catatan ini?')) {
+    db[list]=db[list].filter(x=>x.id!==id);save();
+  }
+}
+function renderKas() {
+  $('kasrows').innerHTML=db.kas.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(k=>`<tr>
+    <td>${escapeHTML(k.date)}</td><td>${escapeHTML(personName(k.wid))}</td>
+    <td>${money(k.amount)}</td><td>${escapeHTML(k.note||'-')}</td>
+    <td><button class="danger" onclick="deleteItem('kas','${k.id}')">Hapus</button></td></tr>`).join('')
+    ||'<tr><td class="empty" colspan="5">Belum ada catatan kasbon.</td></tr>';
+}
+function renderDed() {
+  $('dedrows').innerHTML=db.deds.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(d=>`<tr>
+    <td>${escapeHTML(d.date)}</td><td>${escapeHTML(personName(d.wid))}</td>
+    <td>${escapeHTML(d.type)}</td><td>${escapeHTML(d.note||'-')}</td><td>${money(d.amount)}</td>
+    <td><button class="danger" onclick="deleteItem('deds','${d.id}')">Hapus</button></td></tr>`).join('')
+    ||'<tr><td class="empty" colspan="6">Belum ada potongan.</td></tr>';
+}
+function renderPayroll() {
+  const items=payroll($('payMonth').value||monthNow());
+  $('payrows').innerHTML=items.map(x=>`<tr><td><b>${escapeHTML(x.w.name)}</b></td>
+    <td>${escapeHTML(x.w.role||'-')}</td><td>${x.days}</td><td>${fmtHours(x.overtime)}</td>
+    <td>${money(x.gross)}</td><td>${money(x.kas)}</td><td>${money(x.ded)}</td>
+    <td><b>${money(x.net)}</b></td></tr>`).join('')
+    ||'<tr><td class="empty" colspan="8">Belum ada data pekerja aktif.</td></tr>';
+}
+function renderReport() {
+  const items=payroll($('repMonth').value||monthNow());
+  const sum=k=>items.reduce((s,x)=>s+x[k],0);
+  $('rgross').textContent=money(sum('gross'));
+  $('rkas').textContent=money(sum('kas'));
+  $('rded').textContent=money(sum('ded'));
+  $('rnet').textContent=money(sum('net'));
+  $('repcaption').textContent='Periode '+($('repMonth').value||monthNow());
+  $('reprows').innerHTML=items.map(x=>`<tr><td><b>${escapeHTML(x.w.name)}</b></td>
+    <td>${escapeHTML(x.w.nik)}</td><td>${escapeHTML(x.w.role||'-')}</td>
+    <td>${x.days}</td><td>${fmtHours(x.overtime)}</td><td>${money(x.gross)}</td>
+    <td>${money(x.kas+x.ded)}</td><td><b>${money(x.net)}</b></td></tr>`).join('')
+    ||'<tr><td class="empty" colspan="8">Belum ada data pekerja.</td></tr>';
+}
+function renderDashboard() {
+  const m=$('dashMonth').value||monthNow(),items=payroll(m);
+  const gross=items.reduce((s,x)=>s+x.gross,0);
+  const kas=items.reduce((s,x)=>s+x.kas,0);
+  const ded=items.reduce((s,x)=>s+x.ded,0);
+  const totalDed=kas+ded;
+  const net=items.reduce((s,x)=>s+x.net,0);
+  const active=db.workers.filter(w=>w.status!=='Nonaktif').length;
+  $('sWorkers').textContent=active;
+  $('sActive').textContent=active+' pekerja aktif';
+  $('sGross').textContent=money(gross);
+  $('sDeduct').textContent=money(totalDed);
+  $('sNet').textContent=money(net);
+  $('sSlips').textContent=items.filter(x=>x.gross>0||x.kas>0||x.ded>0).length;
+  $('donutGross').textContent=money(gross);
+  const netPct=gross?Math.max(0,Math.min(100,net/gross*100)):0;
+  const kasPct=gross?Math.max(0,Math.min(100,(net+kas)/gross*100)):0;
+  $('salaryDonut').style.background=`conic-gradient(var(--green) 0 ${netPct}%,var(--orange) ${netPct}% ${kasPct}%,#a9c9bd ${kasPct}% 100%)`;
+  $('salaryLegend').innerHTML=`
+    <div><span><i class="dot green"></i>Gaji Bersih</span><b>${money(net)}</b></div>
+    <div><span><i class="dot orange-dot"></i>Kasbon</span><b>${money(kas)}</b></div>
+    <div><span><i class="dot teal"></i>Potongan Lainnya</span><b>${money(ded)}</b></div>`;
+  $('grossInsight').textContent=gross>0?'Total gaji kotor periode ini sebesar '+money(gross)+'.':'Ringkasan akan muncul setelah presensi dan data gaji tersedia.';
+  const max=Math.max(gross,totalDed,net,1);
+  const bars=[['Pendapatan',gross,''],['Potongan',totalDed,'orange'],['Gaji Bersih',net,'']];
+  $('earningsChart').innerHTML=bars.map(([label,value,cls])=>`<div class="chart-row">
+    <span>${label}</span><div class="track"><div class="fill ${cls}" style="width:${value/max*100}%"></div></div>
+    <b class="value">${money(value)}</b></div>`).join('');
+  $('deductInsight').textContent=gross>0?'Total potongan sebesar '+(totalDed/gross*100).toFixed(1)+'% dari gaji kotor.':'Belum ada data potongan pada periode ini.';
+  $('recentPay').innerHTML=items.slice().sort((a,b)=>b.net-a.net).slice(0,6).map(x=>`<tr>
+    <td><b>${escapeHTML(x.w.name)}</b></td><td>${escapeHTML(x.w.nik)}</td>
+    <td>${escapeHTML(x.w.role||'-')}</td><td>${escapeHTML(m)}</td>
+    <td>${money(x.gross)}</td><td>${money(x.kas+x.ded)}</td><td><b>${money(x.net)}</b></td>
+    <td><span class="pill ${x.gross>0?'':'gray'}">${x.gross>0?'Siap dihitung':'Belum dihitung'}</span></td></tr>`).join('')
+    ||'<tr><td class="empty" colspan="8">Belum ada data pekerja.</td></tr>';
+}
+function exportCSV(filename,rows) {
+  const text=rows.map(row=>row.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');
+  const blob=new Blob(['\ufeff'+text],{type:'text/csv;charset=utf-8;'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');a.href=url;a.download=filename;a.click();
+  URL.revokeObjectURL(url);
+}
+function exportAtt() {
+  const m=$('attMonth').value||monthNow();
+  exportCSV('Presensi_'+m+'.csv',[['Tanggal','Nama','NIK','Jabatan','Jam Masuk','Jam Pulang','Total Jam','Mulai Lembur','Selesai Lembur','Jam Lembur','Status','Catatan'],
+    ...db.atts.filter(a=>monthMatch(a.date,m)).map(a=>{
+      const w=person(a.wid)||{};
+      return [a.date,w.name,w.nik,w.role,a.in,a.out,workHours(a),a.otStart,a.otEnd,overtime(a),a.status,a.note];
+    })]);
+}
+function exportPay() {
+  const m=$('payMonth').value||$('repMonth').value||monthNow();
+  exportCSV('Laporan_Gaji_'+m+'.csv',[['Nama','NIK','Jabatan','Hari Hadir','Jam Lembur','Gaji Kotor','Kasbon','Potongan Lain','Gaji Bersih'],
+    ...payroll(m).map(x=>[x.w.name,x.w.nik,x.w.role,x.days,x.overtime,x.gross,x.kas,x.ded,x.net])]);
+}
+function refresh() {
+  ['aworker','kworker','dworker'].forEach(fillWorkerSelect);
+  renderWorkers();renderAtt();renderKas();renderDed();
+  renderPayroll();renderReport();renderDashboard();
+}
+['dashMonth','attMonth','payMonth','repMonth'].forEach(id=>$(id).value=monthNow());
+['adate','kdate','ddate'].forEach(id=>$(id).value=today());
+['dashMonth','payMonth','repMonth'].forEach(id=>$(id).addEventListener('change',refresh));
+$('year').textContent=new Date().getFullYear();
+refresh();
+</script>
+</body>
+</html>

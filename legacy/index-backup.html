@@ -1,0 +1,384 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ar ahPay - Sistem Penggajian PT Arah Energi</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: "Segoe UI", Arial, sans-serif;
+            background: #f5f7f9;
+            color: #26352e;
+        }
+        .layout { display: flex; min-height: 100vh; }
+        .sidebar {
+            width: 235px; background: white; padding: 24px 15px;
+            border-right: 1px solid #e8ece9; flex-shrink: 0;
+        }
+        .brand { font-size: 23px; font-weight: 750; color: #188d58; padding: 0 12px; }
+        .brand small { display: block; font-size: 11px; color: #758078; font-weight: 400; margin-top: 3px; }
+        .menu { margin-top: 35px; }
+        .menu a {
+            display: block; padding: 13px 14px; margin-bottom: 7px;
+            text-decoration: none; color: #68756e; border-radius: 8px;
+            font-size: 14px; cursor: pointer;
+        }
+        .menu a:hover, .menu a.active { background: #eaf6ef; color: #188d58; }
+        .help { margin-top: 65px; padding: 15px; border: 1px solid #e7ece8; border-radius: 10px; font-size: 12px; line-height: 1.7; }
+        .main { flex: 1; min-width: 0; }
+        header {
+            background: white; padding: 20px 28px; display: flex;
+            justify-content: space-between; align-items: center;
+            border-bottom: 1px solid #e8ece9; gap: 15px;
+        }
+        header h2 { font-size: 22px; }
+        header span { font-size: 13px; color: #748078; }
+        .content { padding: 25px 28px; }
+        .topline { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; gap: 12px; }
+        .topline h3 { font-size: 17px; }
+        .topline input, input, select, button {
+            padding: 10px 12px; border: 1px solid #dfe6e1; border-radius: 7px;
+            background: white; font: inherit; font-size: 13px;
+        }
+        button { cursor: pointer; }
+        .primary { background: #188d58; color: white; border: none; }
+        .cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 15px; }
+        .card, .panel { background: white; border: 1px solid #e9eeeb; border-radius: 11px; padding: 20px; }
+        .card .label { color: #78847c; font-size: 12px; }
+        .card h2 { font-size: 24px; margin: 13px 0 8px; color: #25382d; }
+        .card small { color: #188d58; font-size: 11px; }
+        .panels { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 20px; }
+        .panel h3 { font-size: 15px; margin-bottom: 18px; }
+        .bar-row { display: grid; grid-template-columns: 90px 1fr 85px; gap: 9px; align-items: center; margin: 17px 0; font-size: 12px; }
+        .bar { background: #edf2ee; height: 10px; border-radius: 20px; overflow: hidden; }
+        .bar div { height: 100%; background: #239e65; border-radius: 20px; }
+        .table-panel { margin-top: 20px; overflow: hidden; }
+        .table-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; gap: 10px; }
+        .table-wrap { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; white-space: nowrap; font-size: 12px; }
+        th, td { text-align: left; padding: 14px 12px; border-bottom: 1px solid #edf0ee; }
+        th { background: #f8faf9; color: #6d7971; font-weight: 500; }
+        .badge { background: #e6f6eb; color: #188d58; padding: 5px 9px; border-radius: 6px; }
+        .form-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+        .field { display: flex; flex-direction: column; gap: 7px; font-size: 12px; color: #5f6d64; }
+        .field input, .field select { width: 100%; color: #26352e; }
+        .form-actions { margin-top: 16px; display: flex; gap: 8px; }
+        .section { display: none; }
+        .section.show { display: block; }
+        .notice { margin-top: 14px; padding: 12px; border-radius: 7px; background: #edf8f0; color: #188d58; font-size: 12px; display: none; }
+        @media (max-width: 1000px) {
+            .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .panels { grid-template-columns: 1fr; }
+        }
+        @media (max-width: 650px) {
+            .sidebar { width: 155px; padding: 15px 8px; }
+            .brand { font-size: 18px; padding: 0 6px; }
+            .menu a { font-size: 12px; padding: 11px 8px; }
+            header, .content { padding: 16px; }
+            header h2 { font-size: 17px; }
+            .cards { grid-template-columns: 1fr 1fr; gap: 8px; }
+            .card, .panel { padding: 12px; }
+            .card h2 { font-size: 17px; }
+            .form-grid { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+<div class="layout">
+    <aside class="sidebar">
+        <div class="brand">✳ ArahPay<small>Sistem Informasi Penggajian</small></div>
+        <nav class="menu">
+            <a class="active" onclick="showPage('dashboard',this)">▦ Dashboard</a>
+            <a onclick="showPage('pekerja',this)">♙ Data Pekerja</a>
+            <a onclick="showPage('presensi',this)">◷ Presensi & Lembur</a>
+            <a onclick="showPage('kasbon',this)">↗ Kasbon</a>
+            <a onclick="showPage('potongan',this)">− Potongan Lainnya</a>
+            <a onclick="showPage('gaji',this)">▤ Penggajian</a>
+            <a onclick="showPage('laporan',this)">▧ Laporan Gaji</a>
+        </nav>
+        <div class="help"><b>Butuh Bantuan?</b><br>Ar ahPay · PT Arah Energi Indonesia</div>
+    </aside>
+
+    <main class="main">
+        <header>
+            <h2 id="pageTitle">Dashboard</h2>
+            <span>PT Arah Energi Indonesia</span>
+        </header>
+        <div class="content">
+
+            <section id="dashboard" class="section show">
+                <div class="topline">
+                    <h3>Ringkasan Penggajian</h3>
+                    <input type="month" id="bulanDashboard">
+                </div>
+                <div class="cards">
+                    <div class="card"><div class="label">Total Pekerja</div><h2 id="totalPekerja">0</h2><small>Terdaftar dalam sistem</small></div>
+                    <div class="card"><div class="label">Total Gaji Kotor</div><h2 id="totalKotor">Rp0</h2><small>Gaji sebelum potongan</small></div>
+                    <div class="card"><div class="label">Total Potongan</div><h2 id="totalPotongan">Rp0</h2><small>Kasbon + potongan lainnya</small></div>
+                    <div class="card"><div class="label">Total Gaji Bersih</div><h2 id="totalBersih">Rp0</h2><small>Setelah seluruh potongan</small></div>
+                </div>
+                <div class="panels">
+                    <div class="panel">
+                        <h3>Presensi Pekerja</h3>
+                        <div class="bar-row"><span>Hadir</span><div class="bar"><div id="barHadir" style="width:0%"></div></div><b id="angkaHadir">0 hari</b></div>
+                        <div class="bar-row"><span>Lembur</span><div class="bar"><div id="barLembur" style="width:0%;background:#e9a23b"></div></div><b id="angkaLembur">0 jam</b></div>
+                        <p style="font-size:12px;color:#78847c;margin-top:20px">Jam kerja normal: 8 jam per hari. Jam lembur dicatat terpisah.</p>
+                    </div>
+                    <div class="panel">
+                        <h3>Komponen Perhitungan Gaji</h3>
+                        <div class="bar-row"><span>Gaji kotor</span><div class="bar"><div style="width:100%"></div></div><b>Penghasilan</b></div>
+                        <div class="bar-row"><span>Kasbon</span><div class="bar"><div style="width:55%;background:#e9a23b"></div></div><b>Potongan</b></div>
+                        <div class="bar-row"><span>Lainnya</span><div class="bar"><div style="width:30%;background:#d97854"></div></div><b>Potongan</b></div>
+                        <p style="font-size:12px;color:#78847c;margin-top:20px">Gaji bersih = gaji kotor − kasbon − potongan lainnya.</p>
+                    </div>
+                </div>
+                <div class="panel table-panel">
+                    <div class="table-head"><h3>Presensi Terbaru</h3><button onclick="showPage('presensi')">Lihat Presensi</button></div>
+                    <div class="table-wrap"><table><thead><tr><th>Nama</th><th>Jabatan</th><th>Tanggal</th><th>Jam Masuk</th><th>Jam Pulang</th><th>Lembur</th></tr></thead><tbody id="presensiDashboard"></tbody></table></div>
+                </div>
+            </section>
+
+            <section id="pekerja" class="section">
+                <div class="panel">
+                    <h3>Input Data Pekerja</h3>
+                    <form id="formPekerja">
+                        <div class="form-grid">
+                            <label class="field">Nama pekerja<input name="nama" required></label>
+                            <label class="field">NIK / ID pekerja<input name="nik" required></label>
+                            <label class="field">Jabatan<select name="jabatan" required><option value="">Pilih jabatan</option><option>Welder</option><option>Elektrik</option><option>Tukang</option><option>Helper</option><option>Administrasi</option></select></label>
+                            <label class="field">Gaji harian (Rp)<input name="gaji" type="number" min="0" required></label>
+                            <label class="field">Nomor telepon<input name="telepon"></label>
+                            <label class="field">Status<select name="status"><option>Aktif</option><option>Nonaktif</option></select></label>
+                        </div>
+                        <div class="form-actions"><button class="primary" type="submit">Simpan Pekerja</button></div>
+                    </form>
+                    <div id="pesanPekerja" class="notice"></div>
+                </div>
+                <div class="panel table-panel">
+                    <div class="table-head"><h3>Daftar Pekerja</h3><input id="cariPekerja" placeholder="Cari nama atau NIK..."></div>
+                    <div class="table-wrap"><table><thead><tr><th>No.</th><th>Nama</th><th>NIK</th><th>Jabatan</th><th>Gaji Harian</th><th>Status</th></tr></thead><tbody id="tabelPekerja"></tbody></table></div>
+                </div>
+            </section>
+
+            <section id="presensi" class="section">
+                <div class="panel">
+                    <h3>Input Presensi dan Lembur</h3>
+                    <p style="font-size:12px;color:#78847c;margin:10px 0 18px">Jam kerja normal 8 jam sehari. Contoh: masuk 08:00 dan pulang 17:00 dengan istirahat 1 jam = 8 jam kerja. Sistem ini memakai jam lembur berdasarkan jam pulang setelah batas kerja normal yang disepakati perusahaan.</p>
+                    <form id="formPresensi">
+                        <div class="form-grid">
+                            <label class="field">Pekerja<select name="nik" id="pilihPekerja" required></select></label>
+                            <label class="field">Tanggal<input type="date" name="tanggal" required></label>
+                            <label class="field">Status<select name="status"><option>Hadir</option><option>Izin</option><option>Sakit</option><option>Alpa</option></select></label>
+                            <label class="field">Jam masuk<input type="time" name="masuk" value="08:00"></label>
+                            <label class="field">Jam pulang<input type="time" name="pulang" value="17:00"></label>
+                            <label class="field">Istirahat (menit)<input type="number" name="istirahat" value="60" min="0"></label>
+                            <label class="field">Jam mulai lembur<input type="time" name="mulaiLembur"></label>
+                            <label class="field">Jam selesai lembur<input type="time" name="selesaiLembur"></label>
+                            <label class="field">Catatan<input name="catatan" placeholder="Opsional"></label>
+                        </div>
+                        <div class="form-actions"><button class="primary" type="submit">Simpan Presensi</button></div>
+                    </form>
+                    <div id="pesanPresensi" class="notice"></div>
+                </div>
+                <div class="panel table-panel">
+                    <div class="table-head"><h3>Daftar Presensi</h3><input id="filterTanggal" type="date" title="Filter tanggal"></div>
+                    <div class="table-wrap"><table><thead><tr><th>Nama</th><th>Jabatan</th><th>Tanggal</th><th>Status</th><th>Masuk</th><th>Pulang</th><th>Jam kerja</th><th>Rentang lembur</th><th>Durasi lembur</th></tr></thead><tbody id="tabelPresensi"></tbody></table></div>
+                </div>
+            </section>
+
+            <section id="kasbon" class="section">
+                <div class="panel">
+                    <h3>Input Kasbon Pekerja</h3>
+                    <form id="formKasbon">
+                        <div class="form-grid">
+                            <label class="field">Pekerja<select name="nik" class="pilihPekerjaUmum" required></select></label>
+                            <label class="field">Tanggal<input type="date" name="tanggal" required></label>
+                            <label class="field">Jumlah kasbon (Rp)<input name="jumlah" type="number" min="1" required></label>
+                            <label class="field">Keterangan<input name="keterangan" placeholder="Contoh: kasbon mingguan"></label>
+                        </div>
+                        <div class="form-actions"><button class="primary" type="submit">Simpan Kasbon</button></div>
+                    </form>
+                    <div id="pesanKasbon" class="notice"></div>
+                </div>
+                <div class="panel table-panel"><h3>Daftar Kasbon</h3><div class="table-wrap"><table><thead><tr><th>Pekerja</th><th>Tanggal</th><th>Jumlah</th><th>Keterangan</th></tr></thead><tbody id="tabelKasbon"></tbody></table></div></div>
+            </section>
+
+            <section id="potongan" class="section">
+                <div class="panel">
+                    <h3>Input Potongan Lainnya</h3>
+                    <form id="formPotongan">
+                        <div class="form-grid">
+                            <label class="field">Pekerja<select name="nik" class="pilihPekerjaUmum" required></select></label>
+                            <label class="field">Tanggal<input type="date" name="tanggal" required></label>
+                            <label class="field">Jumlah potongan (Rp)<input name="jumlah" type="number" min="1" required></label>
+                            <label class="field">Keterangan<input name="keterangan" required placeholder="Alasan potongan"></label>
+                        </div>
+                        <div class="form-actions"><button class="primary" type="submit">Simpan Potongan</button></div>
+                    </form>
+                    <div id="pesanPotongan" class="notice"></div>
+                </div>
+                <div class="panel table-panel"><h3>Daftar Potongan Lainnya</h3><div class="table-wrap"><table><thead><tr><th>Pekerja</th><th>Tanggal</th><th>Jumlah</th><th>Keterangan</th></tr></thead><tbody id="tabelPotongan"></tbody></table></div></div>
+            </section>
+
+            <section id="gaji" class="section">
+                <div class="panel">
+                    <h3>Hitung Gaji Pekerja</h3>
+                    <p style="font-size:12px;color:#78847c;margin:10px 0 18px">Gaji kotor dihitung dari total hari hadir × gaji harian. Nominal lembur belum dimasukkan otomatis karena tarif lembur resmi perusahaan perlu dikonfirmasi terlebih dahulu.</p>
+                    <form id="formGaji">
+                        <div class="form-grid">
+                            <label class="field">Periode<input type="month" name="periode" id="periodeGaji" required></label>
+                            <label class="field">Pekerja<select name="nik" id="pilihGaji" required></select></label>
+                        </div>
+                        <div class="form-actions"><button class="primary" type="submit">Hitung Gaji</button></div>
+                    </form>
+                    <div id="hasilGaji" class="notice"></div>
+                </div>
+            </section>
+
+            <section id="laporan" class="section">
+                <div class="panel table-panel" style="margin-top:0">
+                    <div class="table-head"><h3>Laporan Gaji Bulanan</h3><div><input type="month" id="periodeLaporan"><button onclick="renderLaporan()">Tampilkan</button><button onclick="window.print()">Cetak</button></div></div>
+                    <div class="table-wrap"><table><thead><tr><th>Nama</th><th>Jabatan</th><th>Hari Hadir</th><th>Gaji Harian</th><th>Gaji Kotor</th><th>Kasbon</th><th>Potongan Lain</th><th>Gaji Bersih</th></tr></thead><tbody id="tabelLaporan"></tbody></table></div>
+                    <div id="totalLaporan" style="padding:16px;font-weight:600"></div>
+                </div>
+            </section>
+        </div>
+    </main>
+</div>
+
+<script>
+    // DEMO FRONT-END: data tersimpan di browser ini, belum di database server.
+    const simpan = (k,v) => localStorage.setItem('arahpay_'+k, JSON.stringify(v));
+    const baca = k => JSON.parse(localStorage.getItem('arahpay_'+k) || '[]');
+    let pekerja = baca('pekerja'), presensi = baca('presensi'), kasbon = baca('kasbon'), potongan = baca('potongan');
+    const rupiah = n => new Intl.NumberFormat('id-ID',{style:'currency',currency:'IDR',maximumFractionDigits:0}).format(n||0);
+    const el = id => document.getElementById(id);
+    const aman = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const tanggalHariIni = new Date().toLocaleDateString('en-CA');
+    ['bulanDashboard','periodeGaji','periodeLaporan'].forEach(id => el(id).value = tanggalHariIni.slice(0,7));
+    document.querySelectorAll('input[type="date"]').forEach(i => { if(!i.value) i.value=tanggalHariIni; });
+
+    function namaPekerja(nik) { return pekerja.find(p=>p.nik===nik)?.nama || nik; }
+    function opsiPekerja(select) {
+        const old=select.value;
+        select.innerHTML='<option value="">Pilih pekerja</option>'+pekerja.filter(p=>p.status==='Aktif').map(p=>`<option value="${aman(p.nik)}">${aman(p.nama)} — ${aman(p.jabatan)}</option>`).join('');
+        if(old) select.value=old;
+    }
+    function refreshOpsi() {
+        [el('pilihPekerja'),el('pilihGaji'),...document.querySelectorAll('.pilihPekerjaUmum')].forEach(opsiPekerja);
+    }
+    function showPage(id, link) {
+        document.querySelectorAll('.section').forEach(s=>s.classList.remove('show'));
+        el(id).classList.add('show');
+        document.querySelectorAll('.menu a').forEach(a=>a.classList.remove('active'));
+        if(link) link.classList.add('active');
+        else document.querySelectorAll('.menu a').forEach(a=>{if(a.getAttribute('onclick')?.includes("'"+id+"'"))a.classList.add('active');});
+        const titles={dashboard:'Dashboard',pekerja:'Data Pekerja',presensi:'Presensi & Lembur',kasbon:'Kasbon Pekerja',potongan:'Potongan Lainnya',gaji:'Penggajian',laporan:'Laporan Gaji'};
+        el('pageTitle').textContent=titles[id]||id;
+        if(id==='laporan') renderLaporan();
+    }
+    function jamKeMenit(j) { if(!j)return null; const [h,m]=j.split(':').map(Number); return h*60+m; }
+    function durasi(mulai,selesai) {
+        let a=jamKeMenit(mulai),b=jamKeMenit(selesai);
+        if(a===null||b===null)return 0;
+        if(b<a)b+=1440;
+        return Math.max(0,b-a);
+    }
+    function formatDurasi(m) { return Math.floor(m/60)+' jam '+(m%60)+' menit'; }
+    function rupiahAman(n){return rupiah(n);}
+    function daftarTampilPresensi(list) {
+        el('tabelPresensi').innerHTML=list.map(p=>`<tr><td>${aman(namaPekerja(p.nik))}</td><td>${aman(pekerja.find(x=>x.nik===p.nik)?.jabatan||'-')}</td><td>${aman(p.tanggal)}</td><td>${aman(p.status)}</td><td>${aman(p.masuk||'-')}</td><td>${aman(p.pulang||'-')}</td><td>${p.status==='Hadir'?formatDurasi(durasi(p.masuk,p.pulang)-Number(p.istirahat||0)):'-'}</td><td>${p.mulaiLembur&&p.selesaiLembur?aman(p.mulaiLembur)+'–'+aman(p.selesaiLembur):'-'}</td><td>${p.mulaiLembur&&p.selesaiLembur?formatDurasi(durasi(p.mulaiLembur,p.selesaiLembur)):'-'}</td></tr>`).join('')||'<tr><td colspan="9">Belum ada data presensi.</td></tr>';
+    }
+    function renderPekerja() {
+        const cari=(el('cariPekerja').value||'').toLowerCase();
+        el('tabelPekerja').innerHTML=pekerja.filter(p=>(p.nama+' '+p.nik+' '+p.jabatan).toLowerCase().includes(cari)).map((p,i)=>`<tr><td>${i+1}</td><td>${aman(p.nama)}</td><td>${aman(p.nik)}</td><td>${aman(p.jabatan)}</td><td>${rupiahAman(p.gaji)}</td><td>${aman(p.status)}</td></tr>`).join('')||'<tr><td colspan="6">Belum ada data pekerja.</td></tr>';
+        refreshOpsi();
+    }
+    function renderKasbon() {
+        el('tabelKasbon').innerHTML=kasbon.map(k=>`<tr><td>${aman(namaPekerja(k.nik))}</td><td>${aman(k.tanggal)}</td><td>${rupiah(k.jumlah)}</td><td>${aman(k.keterangan||'-')}</td></tr>`).join('')||'<tr><td colspan="4">Belum ada data kasbon.</td></tr>';
+    }
+    function renderPotongan() {
+        el('tabelPotongan').innerHTML=potongan.map(p=>`<tr><td>${aman(namaPekerja(p.nik))}</td><td>${aman(p.tanggal)}</td><td>${rupiah(p.jumlah)}</td><td>${aman(p.keterangan)}</td></tr>`).join('')||'<tr><td colspan="4">Belum ada data potongan.</td></tr>';
+    }
+    function hitungData(nik,periode) {
+        const hadir=presensi.filter(p=>p.nik===nik&&p.tanggal.startsWith(periode)&&p.status==='Hadir');
+        const k=kasbon.filter(x=>x.nik===nik&&x.tanggal.startsWith(periode)).reduce((s,x)=>s+Number(x.jumlah),0);
+        const pot=potongan.filter(x=>x.nik===nik&&x.tanggal.startsWith(periode)).reduce((s,x)=>s+Number(x.jumlah),0);
+        const p=pekerja.find(x=>x.nik===nik);
+        const kotor=hadir.length*Number(p?.gaji||0);
+        return {p,hadir:hadir.length,kotor,kasbon:k,potongan:pot,totalPotongan:k+pot,bersih:kotor-k-pot};
+    }
+    function renderLaporan() {
+        const periode=el('periodeLaporan').value;
+        let totals={kotor:0,kasbon:0,potongan:0,bersih:0};
+        const rows=pekerja.map(p=>({p,...hitungData(p.nik,periode)}));
+        el('tabelLaporan').innerHTML=rows.map(r=>{
+            totals.kotor+=r.kotor;totals.kasbon+=r.kasbon;totals.potongan+=r.potongan;totals.bersih+=r.bersih;
+            return `<tr><td>${aman(r.p.nama)}</td><td>${aman(r.p.jabatan)}</td><td>${r.hadir}</td><td>${rupiah(r.p.gaji)}</td><td>${rupiah(r.kotor)}</td><td>${rupiah(r.kasbon)}</td><td>${rupiah(r.potongan)}</td><td>${rupiah(r.bersih)}</td></tr>`;
+        }).join('')||'<tr><td colspan="8">Belum ada data pekerja.</td></tr>';
+        el('totalLaporan').textContent=`Total gaji kotor: ${rupiah(totals.kotor)} | Kasbon: ${rupiah(totals.kasbon)} | Potongan lain: ${rupiah(totals.potongan)} | Gaji bersih: ${rupiah(totals.bersih)}`;
+    }
+    function renderDashboard() {
+        const periode=el('bulanDashboard').value;
+        const laporan=pekerja.map(p=>hitungData(p.nik,periode));
+        el('totalPekerja').textContent=pekerja.length;
+        el('totalKotor').textContent=rupiah(laporan.reduce((s,x)=>s+x.kotor,0));
+        el('totalPotongan').textContent=rupiah(laporan.reduce((s,x)=>s+x.totalPotongan,0));
+        el('totalBersih').textContent=rupiah(laporan.reduce((s,x)=>s+x.bersih,0));
+        const list=presensi.filter(p=>p.tanggal.startsWith(periode));
+        const jumlahHadir=list.filter(p=>p.status==='Hadir').length;
+        const menitLembur=list.reduce((s,p)=>s+durasi(p.mulaiLembur,p.selesaiLembur),0);
+        el('angkaHadir').textContent=jumlahHadir+' hari';
+        el('angkaLembur').textContent=formatDurasi(menitLembur);
+        el('barHadir').style.width=Math.min(100,jumlahHadir*3)+'%';
+        el('barLembur').style.width=Math.min(100,menitLembur/6)+'%';
+        el('presensiDashboard').innerHTML=list.slice(-5).reverse().map(p=>`<tr><td>${aman(namaPekerja(p.nik))}</td><td>${aman(pekerja.find(x=>x.nik===p.nik)?.jabatan||'-')}</td><td>${aman(p.tanggal)}</td><td>${aman(p.masuk||'-')}</td><td>${aman(p.pulang||'-')}</td><td>${p.mulaiLembur&&p.selesaiLembur?formatDurasi(durasi(p.mulaiLembur,p.selesaiLembur)):'-'}</td></tr>`).join('')||'<tr><td colspan="6">Belum ada presensi.</td></tr>';
+    }
+    function renderSemua() {
+        renderPekerja();renderKasbon();renderPotongan();
+        const tanggal=el('filterTanggal').value;
+        daftarTampilPresensi(tanggal?presensi.filter(p=>p.tanggal===tanggal):presensi);
+        renderDashboard();renderLaporan();
+    }
+    function pesan(id,teks) { el(id).textContent=teks;el(id).style.display='block'; }
+    el('formPekerja').addEventListener('submit',e=>{
+        e.preventDefault();const d=Object.fromEntries(new FormData(e.target));
+        if(pekerja.some(p=>p.nik===d.nik)){pesan('pesanPekerja','NIK sudah terdaftar. Periksa kembali.');return;}
+        pekerja.push({...d,gaji:Number(d.gaji)});simpan('pekerja',pekerja);e.target.reset();
+        pesan('pesanPekerja','Data pekerja berhasil disimpan di browser ini.');renderSemua();
+    });
+    el('formPresensi').addEventListener('submit',e=>{
+        e.preventDefault();const d=Object.fromEntries(new FormData(e.target));
+        if(!d.nik){pesan('pesanPresensi','Tambahkan pekerja aktif terlebih dahulu.');return;}
+        if(presensi.some(p=>p.nik===d.nik&&p.tanggal===d.tanggal)){pesan('pesanPresensi','Presensi pekerja pada tanggal tersebut sudah ada.');return;}
+        const kerja=d.status==='Hadir'?durasi(d.masuk,d.pulang)-Number(d.istirahat||0):0;
+        if(kerja<0){pesan('pesanPresensi','Jam kerja tidak valid. Periksa jam masuk, pulang, dan istirahat.');return;}
+        if(d.mulaiLembur&&d.selesaiLembur&&durasi(d.mulaiLembur,d.selesaiLembur)<=0){pesan('pesanPresensi','Rentang jam lembur tidak valid.');return;}
+        presensi.push(d);simpan('presensi',presensi);
+        pesan('pesanPresensi','Presensi berhasil disimpan. Jam kerja tercatat '+formatDurasi(kerja)+'.');renderSemua();
+    });
+    function simpanTransaksi(formId,key,pesanId,data) {
+        el(formId).addEventListener('submit',e=>{
+            e.preventDefault();const d=Object.fromEntries(new FormData(e.target));
+            if(!pekerja.some(p=>p.nik===d.nik)){pesan(pesanId,'Pilih pekerja yang sudah terdaftar.');return;}
+            data.push({...d,jumlah:Number(d.jumlah)});simpan(key,data);e.target.reset();
+            document.querySelectorAll('#'+formId+' input[type="date"]').forEach(i=>i.value=tanggalHariIni);
+            pesan(pesanId,'Data berhasil disimpan.');renderSemua();
+        });
+    }
+    simpanTransaksi('formKasbon','kasbon','pesanKasbon',kasbon);
+    simpanTransaksi('formPotongan','potongan','pesanPotongan',potongan);
+    el('formGaji').addEventListener('submit',e=>{
+        e.preventDefault();const d=Object.fromEntries(new FormData(e.target));
+        const r=hitungData(d.nik,d.periode);
+        pesan('hasilGaji',`${r.p?.nama||'-'} | Hadir: ${r.hadir} hari | Gaji kotor: ${rupiah(r.kotor)} | Kasbon: ${rupiah(r.kasbon)} | Potongan lain: ${rupiah(r.potongan)} | Gaji bersih: ${rupiah(r.bersih)}. Lihat juga menu Laporan Gaji untuk rekap semua pekerja.`);
+    });
+    el('cariPekerja').addEventListener('input',renderPekerja);
+    el('filterTanggal').addEventListener('change',()=>daftarTampilPresensi(presensi.filter(p=>!el('filterTanggal').value||p.tanggal===el('filterTanggal').value)));
+    el('bulanDashboard').addEventListener('change',renderDashboard);
+    renderSemua();
+</script>
+</body>
+</html>

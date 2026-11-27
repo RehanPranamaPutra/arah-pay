@@ -1,0 +1,154 @@
+/* ==========================================================================
+   ArahPay — gaya dari prototipe (legacy/dashboard-content.php), disalin apa adanya.
+   ========================================================================== */
+:root{--g:#258565;--gd:#17664b;--p:#e9f5ef;--bg:#f5f7f6;--line:#e4ebe7;--ink:#24352e;--muted:#819088}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px "Segoe UI",Arial,sans-serif}
+button,input,select{font:inherit}button{cursor:pointer}
+.sidebar{position:fixed;inset:0 auto 0 0;width:225px;background:#fff;border-right:1px solid var(--line);padding:22px 14px;z-index:5;display:flex;flex-direction:column}
+.brand{display:flex;align-items:center;gap:10px;padding:0 7px 22px;border-bottom:1px solid var(--line)}
+.logo{background:var(--g);color:white;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font-size:22px;font-weight:bold}
+.brand small{display:block;color:var(--muted);margin-top:4px}
+.menu-label{margin:23px 10px 10px;color:#9aa79f;font-size:10px;letter-spacing:1px}
+.nav{display:grid;gap:5px}
+.nav button{border:0;background:transparent;text-align:left;padding:12px;border-radius:9px;color:#64746a}
+.nav button.active,.nav button:hover{background:var(--p);color:var(--gd)}
+.nav-icon{display:inline-block;width:27px}
+.side-note{margin-top:auto;background:#f6faf7;padding:12px;border-radius:10px;line-height:1.6;font-size:12px}
+main{margin-left:225px}
+.topbar{height:70px;position:sticky;top:0;background:#fffffff2;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 25px;z-index:3}
+.topbar h1{font-size:19px}
+.content{padding:24px;max-width:1600px;margin:auto}
+.page{display:none}.page.active{display:block}
+.heading{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:20px}
+.heading h2{margin:7px 0;font-size:24px}.heading p{margin:0;color:var(--muted);font-size:12px}
+.eyebrow{font-size:11px;letter-spacing:1px;color:var(--muted)}
+.panel,.stat{background:white;border:1px solid var(--line);border-radius:13px;box-shadow:0 4px 18px #263c3008}
+.panel{margin-bottom:16px;overflow:hidden}
+.panel-head{padding:16px 18px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.panel-head h3{margin:0;font-size:14px}.panel-head p{margin:5px 0 0;color:var(--muted);font-size:11px}
+.panel-body{padding:0 18px 18px}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.stat{padding:16px;min-width:0}.stat span{color:var(--muted);font-size:12px}
+.stat h3{font-size:22px;margin:13px 0 5px;overflow-wrap:anywhere}
+.columns{display:grid;grid-template-columns:1fr 1fr;gap:15px}
+.btn{border:1px solid var(--line);background:#fff;color:#53645b;padding:9px 12px;border-radius:8px}
+.btn.primary{background:var(--g);color:white;border-color:var(--g)}
+.btn.soft{background:var(--p);color:var(--gd)}
+.btn.danger{color:#a33434;background:#fff7f7;border-color:#f0caca}
+.toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.toolbar input,.toolbar select{padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;max-width:100%}
+.formgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}
+.field{display:flex;flex-direction:column;gap:6px;min-width:0}
+.field label{font-size:12px;color:#6e7b74;font-weight:600}
+.field input,.field select{width:100%;min-width:0;border:1px solid #dfe8e3;border-radius:8px;padding:10px;background:#fff;color:#33453c}
+.actions{display:flex;gap:8px;margin-top:15px;flex-wrap:wrap}
+.notice{padding:12px;background:#edf7f1;color:#4c7661;border-radius:9px;margin-bottom:15px;font-size:12px;line-height:1.6}
+.hint,.small-note{font-size:11px;color:var(--muted);line-height:1.6;margin-top:10px}
+.tablewrap{overflow:auto}
+table{width:100%;border-collapse:collapse;white-space:nowrap}
+th{text-align:left;background:#f7f9f8;color:#7a8780;font-size:11px;padding:12px;border-bottom:1px solid var(--line)}
+td{font-size:12px;padding:12px;border-bottom:1px solid #edf1ee;color:#526158}
+tbody tr:hover{background:#fbfdfb}
+.empty{text-align:center;padding:25px!important;color:#9ba69f!important}
+.pill{display:inline-block;border-radius:20px;padding:4px 8px;background:var(--p);color:#247b59;font-size:10px}
+.gray{background:#f0f3f1;color:#748078}
+.group-head td{background:#edf7f1;font-weight:bold;color:#176447}
+.group-total{font-weight:bold;color:#176447}
+.chart{display:grid;gap:14px;padding:12px 0}
+.chart-row{display:grid;grid-template-columns:85px 1fr auto;gap:8px;align-items:center;font-size:11px}
+.track{height:12px;background:#f0f4f1;border-radius:20px;overflow:hidden}
+.fill{height:100%;background:var(--g);border-radius:20px}
+.fill.orange{background:#eaa36b}
+.donut-row{display:flex;gap:18px;align-items:center;padding:15px 0}
+.donut{width:130px;height:130px;border-radius:50%;display:grid;place-items:center;flex-shrink:0;background:conic-gradient(var(--g) 0 70%,#eaa36b 70% 85%,#a9c9bd 85%)}
+.donut-inner{background:white;width:80px;height:80px;border-radius:50%;display:grid;place-items:center;text-align:center;padding:5px}
+.donut-inner strong{font-size:11px;overflow-wrap:anywhere}
+.legend{display:grid;gap:12px;flex:1;font-size:11px}
+.legend div{display:flex;justify-content:space-between;gap:8px}
+.dot{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:5px}
+footer{text-align:center;color:#9aa59e;font-size:11px;margin:25px 0}
+@media(max-width:1100px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.columns{grid-template-columns:1fr}}
+@media(max-width:700px){.sidebar{width:65px;padding:12px 6px}.brand{padding:0 4px 18px}.brand>div:last-child,.menu-label,.nav-text,.side-note{display:none}.nav button{text-align:center;padding:13px 2px}.nav-icon{width:auto}main{margin-left:65px}.topbar{padding:0 12px}.content{padding:12px}.formgrid{grid-template-columns:1fr}.stats{gap:8px}.stat{padding:11px}.stat h3{font-size:17px}.donut-row{flex-wrap:wrap}}
+
+/* ==========================================================================
+   Tambahan untuk versi Laravel (menu jadi link, logout, pesan flash).
+   Tampilannya disamakan dengan gaya prototipe di atas.
+   ========================================================================== */
+.nav a{display:block;text-decoration:none;text-align:left;padding:12px;border-radius:9px;color:#64746a}
+.nav a.active,.nav a:hover{background:var(--p);color:var(--gd)}
+a.btn{display:inline-block;text-decoration:none}
+.topbar-right{display:flex;align-items:center;gap:12px}
+.topbar-right form{margin:0}
+.notice.error{background:#fff0f0;color:#b42318}
+@media(max-width:700px){.nav a{text-align:center;padding:13px 2px}.topbar-right>span{display:none}}
+.notice.warn{background:#fff6ec;color:#9a5a1c}
+.late{background:#f4b183!important;color:#5c3310}
+.pill.orange{background:#fbe3cf;color:#9a5a1c}
+.subtotal td{font-weight:bold;color:#176447;background:#f7fbf9}
+.grand-total td{font-weight:bold;color:#fff;background:var(--gd)}
+.inline{display:inline}
+.grid-input td{padding:8px}
+.grid-input input:not([type=checkbox]),.grid-input select{border:1px solid #dfe8e3;border-radius:6px;padding:6px;background:#fff;color:#33453c;min-width:0}
+.grid-input input[type=time]{width:96px}
+/* Laporan Kerja: tabel bergaris seperti Excel klien. */
+.report-title{text-align:center;padding:16px 18px 4px}
+.report-title h3{margin:0 0 6px;font-size:15px}.report-title p{margin:0;font-weight:bold;font-size:13px}
+.report-table th,.report-table td{border:1px solid #cfdad4;text-align:center;padding:7px 8px}
+.report-table td:last-child{text-align:left}
+.report-table tr.sunday td{background:#fafcfb}
+.report-table tfoot td{font-weight:bold;background:#edf7f1;color:#176447}
+.recap-table th,.recap-table td{padding:6px 5px;font-size:11px}
+.recap-table .sunday{background:#f3f6f4}
+/* Slip gaji */
+.slip{padding:22px}
+.slip-head{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid var(--g);padding-bottom:12px;margin-bottom:14px}
+.slip-head span{color:var(--muted);font-size:12px}
+.slip-title{text-align:right}
+.slip-info{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.slip-info div,.slip-summary div{display:flex;justify-content:space-between;gap:10px;font-size:12px}
+.slip-info span,.slip-summary span{color:var(--muted)}
+.slip-summary{display:grid;gap:7px;max-width:380px;margin:16px 0 0 auto}
+.slip-summary .line{border-top:1px solid var(--line);padding-top:7px}
+.slip-summary .net{font-size:14px;color:var(--gd)}
+.slip-sign{display:flex;justify-content:space-between;margin-top:28px;font-size:12px;text-align:center}
+.slip-sign div{min-width:180px}
+@media(max-width:700px){.slip-info{grid-template-columns:1fr}}
+@media print{
+  .slip{page-break-after:always;padding:0}
+  .slip:last-of-type{page-break-after:auto}
+  .slip .notice{display:block!important}
+}
+@media print{
+  @page{size:A4 landscape;margin:10mm}
+  body{background:#fff}
+  .sidebar,.topbar,footer,.no-print,.notice{display:none!important}
+  main{margin-left:0}
+  .content{padding:0;max-width:none}
+  .panel{border:0;box-shadow:none;margin:0}
+  .tablewrap{overflow:visible}
+  .report-table th,.report-table td{border-color:#555;padding:3px 5px;font-size:10px;color:#000}
+  .late{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+/* Laporan Kerja: meniru contoh klien (bilah Karyawan/Periode + kertas putih bergaris hitam) */
+.wr-toolbar{display:flex;align-items:center;gap:18px;flex-wrap:wrap;background:#fff;border:1px solid var(--line,#e3e9e6);border-radius:12px;padding:12px 16px;margin-bottom:16px}
+.wr-toolbar label{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;color:#5f6b66}
+.wr-toolbar select,.wr-toolbar input{min-width:0;width:auto;padding:7px 10px}
+.wr-actions{margin-left:auto;display:flex;gap:8px}
+.wr-paper{background:#fff;border-radius:10px;box-shadow:0 1px 4px rgba(0,0,0,.06);max-width:680px;margin:0 auto 24px;padding:26px 22px 30px;font-family:Arial,Helvetica,sans-serif;color:#000}
+.wr-title{text-align:center;margin-bottom:14px}
+.wr-title h3{margin:0 0 6px;font-size:15px;font-weight:bold}
+.wr-title p{margin:0 0 4px;font-size:12px;font-weight:bold}
+.wr-table{width:100%;border-collapse:collapse;font-size:10px}
+.wr-table th,.wr-table td{border:1px solid #000;padding:4px 3px;text-align:center;line-height:1.25}
+.wr-table th{font-weight:bold;background:#fff}
+.wr-table .wr-no{width:30px}.wr-table .wr-date{width:72px}.wr-table .wr-num{width:38px}
+.wr-table .wr-note{width:92px;text-align:left}
+.wr-table tbody td{height:14px}
+.wr-table tfoot td{font-weight:bold}
+.wr-table .wr-total-label{text-align:right;padding-right:8px}
+@media print{
+  .wr-paper{box-shadow:none;border-radius:0;max-width:none;margin:0;padding:0}
+  .wr-table{font-size:9.5px}
+  .wr-table th,.wr-table td{border-color:#000;padding:2px 3px;color:#000}
+}

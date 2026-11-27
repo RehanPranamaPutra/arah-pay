@@ -1,0 +1,168 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Http\Requests\AttendanceRequest;
+use App\Models\Attendance;
+use App\Models\Setting;
+use App\Models\Worker;
+use App\Services\PayrollService;
+use App\Services\PeriodRecap;
+use App\Services\WorkReport;
+use App\Support\Format;
+use App\Support\Month;
+use App\Support\Spreadsheet;
+use Carbon\CarbonImmutable;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+
+class AttendanceController extends Controller
+{
+    public function __construct(private readonly PayrollService $payroll) {}
+
+    public function index(Request $request): View
+    {
+        return $this->page($request);
+    }
+
+    public function edit(Request $request, Attendance $attendance): View
+    {
+        return $this->page($request, $attendance);
+    }
+
+    private function page(Request $request, ?Attendance $editing = null): View
+    {
+        $month = Month::parse($request->query('month') ?? $editing?->date->format('Y-m'));
+        $search = trim((string) $request->query('q'));
+
+        $attendances = $this->monthQuery($month)
+            ->when($search !== '', fn ($q) => $q->whereHas('worker', fn ($q) => $q->where('name', 'like', "%{$search}%")))
+            ->get();
+
+        $calc = $this->payroll->calculator();
+
+        return view('attendances.index', [
+            'month' => $month,
+            'search' => $search,
+            'editing' => $editing,
+            'workers' => Worker::active()->orWhere('id', $editing?->worker_id)->orderBy('name')->get(),
+            'capHours' => (float) Setting::get('cap_work_hours'),
+            'otRounding' => (string) Setting::get('ot_rounding'),
+            'rows' => $attendances->map(fn (Attendance $a) => [
+                'attendance' => $a,
+                'result' => $calc->calculateDay($a->toCalculatorInput(), $calc->ratesFor($a->worker)),
+            ]),
+        ]);
+    }
+
+    public function store(AttendanceRequest $request): RedirectResponse
+    {
+        $attendance = Attendance::create($this->payload($request));
+
+        return redirect()
+            ->route('attendances.index', ['month' => $attendance->date->format('Y-m')])
+            ->with('success', 'Presensi disimpan.');
+    }
+
+    public function update(AttendanceRequest $request, Attendance $attendance): RedirectResponse
+    {
+        $attendance->update($this->payload($request));
+
+        return redirect()
+            ->route('attendances.index', ['month' => $attendance->date->format('Y-m')])
+            ->with('success', 'Perubahan presensi disimpan.');
+    }
+
+    public function destroy(Attendance $attendance): RedirectResponse
+    {
+        $attendance->delete();
+
+        return back()->with('success', 'Catatan presensi dihapus.');
+    }
+
+    public function export(Request $request): StreamedResponse
+    {
+        $month = Month::parse($request->query('month'));
+        $calc = $this->payroll->calculator();
+
+        $rows = [['Tanggal', 'Nama', 'NIK', 'Jabatan', 'Sesi I Masuk', 'Sesi I Keluar', 'Sesi II Masuk', 'Sesi II Keluar', 'Jam Kerja', 'Mulai Lembur', 'Selesai Lembur', 'Jam Lembur', 'Status', 'Terlambat', 'Keterangan', 'Catatan']];
+
+        foreach ($this->monthQuery($month)->reorder('date')->get() as $a) {
+            $r = $calc->calculateDay($a->toCalculatorInput(), $calc->ratesFor($a->worker));
+            $rows[] = [
+                Format::date($a->date), $a->worker->name, $a->worker->nik, $a->worker->position,
+                $a->time('session1_in'), $a->time('session1_out'), $a->time('session2_in'), $a->time('session2_out'),
+                Format::number($r['paid_hours'], 2), $a->time('ot_start'), $a->time('ot_end'), Format::number($r['ot_hours'], 2),
+                $a->statusLabel(), $a->is_late ? 'Ya' : '', $a->work_location, $a->note,
+            ];
+        }
+
+        return Spreadsheet::csv('Presensi_'.Month::key($month).'.csv', $rows);
+    }
+
+    /** Tabel presensi harian bertotal, dikelompokkan per mandor. */
+    public function daily(Request $request): View
+    {
+        $date = rescue(fn () => CarbonImmutable::parse($request->query('date', 'today')), CarbonImmutable::today(), false);
+
+        return view('attendances.daily', ['date' => $date] + $this->payroll->forDate($date));
+    }
+
+    /** Rekap satu periode: pekerja × tanggal, total kanan dan bawah. */
+    public function recap(Request $request, PeriodRecap $recap): View
+    {
+        return view('attendances.recap', ['recap' => $recap->build(Month::parse($request->query('month')))]);
+    }
+
+    public function recapExcel(Request $request, PeriodRecap $recap): StreamedResponse|RedirectResponse
+    {
+        try {
+            return $recap->excel($recap->build(Month::parse($request->query('month'))));
+        } catch (\RuntimeException $e) {
+            return back()->withErrors(['excel' => $e->getMessage()]);
+        }
+    }
+
+    /** Laporan Kerja per pekerja per bulan (format Excel klien). */
+    public function workReport(Request $request, WorkReport $report): View
+    {
+        $month = Month::parse($request->query('month'));
+        $worker = Worker::find($request->query('worker'));
+
+        return view('attendances.work-report', [
+            'month' => $month,
+            'worker' => $worker,
+            'workers' => Worker::orderBy('name')->get(),
+            'report' => $worker ? $report->build($worker, $month) : null,
+        ]);
+    }
+
+    public function workReportExcel(Request $request, WorkReport $report): StreamedResponse|RedirectResponse
+    {
+        $worker = Worker::findOrFail($request->query('worker'));
+
+        try {
+            return $report->excel($report->build($worker, Month::parse($request->query('month'))));
+        } catch (\RuntimeException $e) {
+            return back()->withErrors(['excel' => $e->getMessage()]);
+        }
+    }
+
+    private function monthQuery(CarbonImmutable $month)
+    {
+        return Attendance::with('worker.foreman')
+            ->whereBetween('date', [$month->startOfMonth()->toDateString(), $month->endOfMonth()->toDateString()])
+            ->orderByDesc('date')
+            ->orderBy('worker_id');
+    }
+
+    private function payload(AttendanceRequest $request): array
+    {
+        $data = $request->validated();
+        $data['is_late'] = Attendance::detectLate($data);
+
+        return $data;
+    }
+}
