@@ -28,7 +28,7 @@
 
     <div class="slip-info">
       <div><span>Nama</span><b>{{ $w->name }}</b></div>
-      <div><span>NIK</span><b>{{ $w->nik }}</b></div>
+      <div><span>NIK</span><b>{{ $w->nik ?: '-' }}</b></div>
       <div><span>Jabatan</span><b>{{ $w->position }}</b></div>
       <div><span>Kelompok mandor</span><b>{{ $w->groupLabel() }}</b></div>
       <div><span>Upah harian</span><b>{{ $slip['rates']['daily_wage'] !== null ? Format::rupiah($slip['rates']['daily_wage']) : '-' }}</b></div>

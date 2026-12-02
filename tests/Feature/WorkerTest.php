@@ -55,6 +55,13 @@ it('rejects a duplicate NIK', function () {
         ->assertSessionHasErrors(['nik' => 'NIK sudah terdaftar.']);
 });
 
+it('allows several workers without NIK', function () {
+    $this->post(route('workers.store'), ['name' => 'A', 'nik' => '', 'position' => 'Helper', 'status' => 'active'])->assertSessionHasNoErrors();
+    $this->post(route('workers.store'), ['name' => 'B', 'position' => 'Helper', 'status' => 'active'])->assertSessionHasNoErrors();
+
+    expect(Worker::whereNull('nik')->count())->toBe(2);
+});
+
 it('never gives a foreman a foreman', function () {
     $other = Worker::factory()->foreman()->create();
 

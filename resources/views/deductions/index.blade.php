@@ -18,7 +18,7 @@
           <select name="worker_id" required>
             <option value="">Pilih pekerja</option>
             @foreach ($workers as $worker)
-              <option value="{{ $worker->id }}" @selected((string) old('worker_id') === (string) $worker->id)>{{ $worker->name }} — {{ $worker->nik }}</option>
+              <option value="{{ $worker->id }}" @selected((string) old('worker_id') === (string) $worker->id)>{{ $worker->name }}{{ $worker->nik ? ' — '.$worker->nik : '' }}</option>
             @endforeach
           </select>
         </div>

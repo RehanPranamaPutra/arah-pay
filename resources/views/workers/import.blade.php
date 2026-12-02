@@ -10,7 +10,7 @@
 <div class="stats">
   <div class="stat"><span>Baris di file</span><h3>{{ $parsed['total'] }}</h3></div>
   <div class="stat"><span>Data valid</span><h3>{{ count($parsed['rows']) }}</h3></div>
-  <div class="stat"><span>Dilewati</span><h3>{{ $parsed['skipped'] }}</h3><span>Tanpa nama/NIK atau NIK ganda</span></div>
+  <div class="stat"><span>Dilewati</span><h3>{{ $parsed['skipped'] }}</h3><span>Judul kelompok, baris rekap, atau data ganda</span></div>
 </div>
 
 <div class="panel">
@@ -29,7 +29,7 @@
           <tr>
             <td>{{ $loop->iteration }}</td>
             <td><b>{{ $row['name'] }}</b></td>
-            <td>{{ $row['nik'] }}</td>
+            <td>{{ $row['nik'] ?: '-' }}</td>
             <td>{{ $row['address'] ?: '-' }}</td>
             <td>{{ $row['position'] ?: '-' }}</td>
             <td>{{ $row['daily_wage'] !== null ? Format::rupiah($row['daily_wage']) : '-' }}</td>

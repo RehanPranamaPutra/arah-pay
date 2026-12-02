@@ -22,7 +22,7 @@
       @if ($w) @method('PUT') @endif
       <div class="formgrid">
         <div class="field"><label>Nama *</label><input name="name" value="{{ $val('name') }}" required></div>
-        <div class="field"><label>NIK *</label><input name="nik" value="{{ $val('nik') }}" required></div>
+        <div class="field"><label>NIK</label><input name="nik" value="{{ $val('nik') }}" placeholder="Boleh kosong"></div>
         <div class="field"><label>Alamat</label><input name="address" value="{{ $val('address') }}"></div>
         <div class="field"><label>Jabatan *</label>
           <input name="position" id="wrole" list="position-list" value="{{ $position }}" placeholder="Ketik jabatan, misal Welder" maxlength="50" autocomplete="off" required>
@@ -113,7 +113,7 @@
           <tr>
             <td>{{ $loop->iteration }}</td>
             <td><b>{{ $worker->name }}</b></td>
-            <td>{{ $worker->nik }}</td>
+            <td>{{ $worker->nik ?: '-' }}</td>
             <td>{{ $worker->address ?: '-' }}</td>
             <td>{{ $worker->position }}</td>
             <td>{{ $worker->isForeman() ? 'Mandor sendiri' : ($worker->foreman?->name ?? '-') }}</td>

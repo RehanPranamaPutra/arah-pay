@@ -35,7 +35,7 @@
           @foreach ($group['rows'] as $i)
             <tr>
               <td style="padding-left:25px">{{ $i['worker']->isForeman() ? '★' : '↳' }} {{ $i['worker']->name }}</td>
-              <td>{{ $i['worker']->nik }}</td>
+              <td>{{ $i['worker']->nik ?: '-' }}</td>
               <td>{{ $i['worker']->position }}</td>
               <td>{{ $i['days_present'] }}</td>
               <td>{{ Format::hours($i['ot_hours']) }}</td>

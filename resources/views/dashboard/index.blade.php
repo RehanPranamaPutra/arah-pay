@@ -66,7 +66,7 @@
         @forelse ($topPay as $row)
           <tr>
             <td>{{ $row['worker']->name }}</td>
-            <td>{{ $row['worker']->nik }}</td>
+            <td>{{ $row['worker']->nik ?: '-' }}</td>
             <td>{{ $row['worker']->position }}</td>
             <td>{{ $monthLabel }}</td>
             <td>{{ Format::rupiah($row['gross']) }}</td>

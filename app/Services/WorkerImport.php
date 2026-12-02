@@ -6,6 +6,7 @@ use App\Models\Worker;
 use App\Support\Spreadsheet;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Style\NumberFormat;
@@ -22,11 +23,11 @@ class WorkerImport
     public const MAX_ROWS = 5000;
 
     private const ALIASES = [
-        'name' => ['Nama', 'Nama Pekerja', 'Nama Lengkap', 'Name'],
+        'name' => ['Nama', 'Nama Pekerja', 'Nama Karyawan', 'Nama Lengkap', 'Name'],
         'nik' => ['NIK', 'Nomor Induk Kependudukan', 'ID Pekerja', 'ID'],
         'address' => ['Alamat', 'Alamat Lengkap', 'Address'],
         'position' => ['Jabatan', 'Posisi', 'Pekerjaan', 'Role'],
-        'daily_wage' => ['Gaji Harian', 'Upah Harian', 'Gaji Per Hari', 'Wage'],
+        'daily_wage' => ['Gaji Harian', 'Upah Harian', 'Gaji Per Hari', 'Wage', 'Gaji'],
         'foreman_name' => ['Nama Mandor', 'Mandor', 'Kelompok Mandor', 'Foreman'],
         'status' => ['Status'],
     ];
@@ -46,10 +47,17 @@ class WorkerImport
             default => null,
         };
 
-        $sheet = IOFactory::load($path, 0, $reader)->getSheet(0);
-        $table = $sheet->toArray(null, true, false, false);
+        $table = $this->readFirstSheet($path, $reader);
 
-        $header = array_map(fn ($h) => self::headerKey($h), array_shift($table) ?? []);
+        // Baris judul boleh tidak di baris 1 (mis. ada judul laporan di atasnya).
+        $headerIndex = $this->findHeaderRow($table);
+        if ($headerIndex === null) {
+            throw new RuntimeException('Kolom Nama tidak ditemukan di lembar pertama. Gunakan Template Excel.');
+        }
+
+        $header = array_map(fn ($h) => self::headerKey($h), $table[$headerIndex]);
+        // Kunci asli dipertahankan supaya nomor baris di pesan error sesuai Excel.
+        $table = array_slice($table, $headerIndex + 1, null, true);
         $table = array_filter($table, fn ($row) => implode('', array_map('strval', $row)) !== '');
 
         if (! $table) {
@@ -62,10 +70,9 @@ class WorkerImport
         $rows = [];
         $seen = [];
         $skipped = 0;
-        $line = 1;
+        $group = '';
 
-        foreach ($table as $cells) {
-            $line++;
+        foreach ($table as $index => $cells) {
             $record = [];
             foreach ($header as $i => $key) {
                 $record[$key] = $cells[$i] ?? null;
@@ -73,21 +80,35 @@ class WorkerImport
 
             $name = $this->value($record, 'name');
             $nik = $this->nik($record);
+            $position = $this->value($record, 'position');
 
-            if ($name === '' || $nik === '' || isset($seen[$nik])) {
+            // Tanpa NIK dan tanpa jabatan = bukan data pekerja: judul kelompok
+            // ("Pak Rasidi"), catatan kasbon, atau rekap total di bawah tabel.
+            // Judul kelompok dipakai sebagai nama mandor untuk baris berikutnya.
+            if ($nik === '' && ($position === '' || is_numeric($position))) {
+                if ($name !== '') {
+                    $group = self::groupName($name);
+                }
                 $skipped++;
 
                 continue;
             }
-            $seen[$nik] = true;
+
+            $key = $nik !== '' ? $nik : 'nama:'.Str::lower($name);
+            if ($name === '' || isset($seen[$key])) {
+                $skipped++;
+
+                continue;
+            }
+            $seen[$key] = true;
 
             $rows[] = [
                 'name' => $name,
                 'nik' => $nik,
                 'address' => $this->value($record, 'address'),
-                'position' => Worker::normalizePosition($this->value($record, 'position')),
-                'daily_wage' => $this->wage($this->value($record, 'daily_wage'), $line),
-                'foreman_name' => $this->value($record, 'foreman_name'),
+                'position' => mb_substr(Worker::normalizePosition($position), 0, 50),
+                'daily_wage' => $this->wage($this->value($record, 'daily_wage'), $index + 1),
+                'foreman_name' => $this->value($record, 'foreman_name') ?: $group,
                 'status' => str_contains(Str::lower($this->value($record, 'status')), 'non')
                     ? Worker::STATUS_INACTIVE
                     : Worker::STATUS_ACTIVE,
@@ -95,7 +116,7 @@ class WorkerImport
         }
 
         if (! $rows) {
-            throw new RuntimeException('Tidak ada baris dengan Nama dan NIK yang valid.');
+            throw new RuntimeException('Tidak ada baris pekerja yang valid (isi Nama, dan NIK atau Jabatan).');
         }
 
         return ['rows' => $rows, 'skipped' => $skipped, 'total' => count($table)];
@@ -111,7 +132,10 @@ class WorkerImport
             $saved = [];
 
             foreach ($rows as $row) {
-                $worker = Worker::firstWhere('nik', $row['nik']);
+                // Tanpa NIK, pekerja lama dicocokkan lewat nama (tidak peka huruf besar/kecil).
+                $worker = $row['nik'] !== ''
+                    ? Worker::firstWhere('nik', $row['nik'])
+                    : Worker::whereRaw('LOWER(name) = ?', [Str::lower($row['name'])])->first();
 
                 if ($worker) {
                     $worker->name = $row['name'];
@@ -130,7 +154,7 @@ class WorkerImport
                 } else {
                     $worker = Worker::create([
                         'name' => $row['name'],
-                        'nik' => $row['nik'],
+                        'nik' => $row['nik'] ?: null,
                         'address' => $row['address'] ?: null,
                         'position' => $row['position'] ?: 'Lainnya',
                         'daily_wage' => $row['daily_wage'],
@@ -187,7 +211,8 @@ class WorkerImport
         $guide = $book->createSheet()->setTitle('Petunjuk');
         $guide->fromArray([
             ['Petunjuk'],
-            ['Isi satu pekerja per baris. Kolom Nama dan NIK wajib diisi.'],
+            ['Isi satu pekerja per baris. Kolom Nama wajib diisi.'],
+            ['NIK boleh dikosongkan; Jabatan wajib diisi jika NIK kosong. Pekerja tanpa NIK dicocokkan lewat nama.'],
             ['Format NIK sebagai teks agar angka nol di depan tidak hilang.'],
             ['Gaji Harian isi angka tanpa Rp. Boleh dikosongkan untuk ikut upah kelompok mandor.'],
             ['Nama Mandor harus cocok dengan nama pekerja berjabatan Mandor.'],
@@ -198,6 +223,67 @@ class WorkerImport
         $book->setActiveSheetIndex(0);
 
         return Spreadsheet::download($book, 'Template_Data_Pekerja_ArahPay.xlsx');
+    }
+
+    /**
+     * Baca hanya lembar pertama, tanpa format dan tanpa menghitung ulang rumus
+     * (pakai nilai tersimpan). Workbook klien bisa berisi ratusan lembar
+     * berumus; memuat semuanya melewati batas waktu PHP di server.
+     *
+     * @param  array<int, string>|null  $reader
+     * @return array<int, array<int, mixed>>
+     */
+    private function readFirstSheet(string $path, ?array $reader): array
+    {
+        $type = $reader[0] ?? IOFactory::identify($path);
+        $fileReader = IOFactory::createReader($type);
+        $fileReader->setReadDataOnly(true);
+        $fileReader->setReadEmptyCells(false);
+
+        if (method_exists($fileReader, 'listWorksheetNames') && $type !== 'Csv') {
+            $fileReader->setLoadSheetsOnly([$fileReader->listWorksheetNames($path)[0]]);
+        }
+
+        $sheet = $fileReader->load($path)->getSheet(0);
+        $table = [];
+
+        foreach ($sheet->getRowIterator() as $row) {
+            $cells = [];
+            $iterator = $row->getCellIterator();
+            $iterator->setIterateOnlyExistingCells(true);
+            foreach ($iterator as $cell) {
+                $index = Coordinate::columnIndexFromString($cell->getColumn()) - 1;
+                $cells[$index] = $cell->isFormula() ? $cell->getOldCalculatedValue() : $cell->getValue();
+            }
+            $line = [];
+            for ($i = 0, $max = $cells ? max(array_keys($cells)) : -1; $i <= $max; $i++) {
+                $line[$i] = $cells[$i] ?? null;
+            }
+            $table[] = $line;
+        }
+
+        return $table;
+    }
+
+    /** Baris judul = baris pertama (dari 20 teratas) yang punya kolom Nama. */
+    private function findHeaderRow(array $table): ?int
+    {
+        $names = array_map(self::headerKey(...), self::ALIASES['name']);
+
+        foreach (array_slice($table, 0, 20, true) as $index => $row) {
+            $keys = array_map(fn ($v) => self::headerKey($v), $row);
+            if (array_intersect($keys, $names)) {
+                return $index;
+            }
+        }
+
+        return null;
+    }
+
+    /** "Pak Rasidi :" → "Rasidi". */
+    private static function groupName(string $heading): string
+    {
+        return trim(preg_replace('/^(pak|bapak|bpk\.?|bu|ibu)\s+/i', '', trim($heading, " \t:")), " \t:");
     }
 
     public static function headerKey(mixed $value): string

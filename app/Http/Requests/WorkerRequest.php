@@ -22,7 +22,7 @@ class WorkerRequest extends FormRequest
 
         $this->merge([
             'name' => trim((string) $this->input('name')),
-            'nik' => trim((string) $this->input('nik')),
+            'nik' => trim((string) $this->input('nik')) ?: null,
             'position' => $position,
             // Mandor tidak punya mandor (sama seperti prototipe).
             'foreman_name' => $position === Worker::FOREMAN_POSITION ? '' : $foremanName,
@@ -35,7 +35,7 @@ class WorkerRequest extends FormRequest
 
         return [
             'name' => ['required', 'string', 'max:255'],
-            'nik' => ['required', 'string', 'max:32', Rule::unique('workers', 'nik')->ignore($worker)],
+            'nik' => ['nullable', 'string', 'max:32', Rule::unique('workers', 'nik')->ignore($worker)],
             'address' => ['nullable', 'string', 'max:255'],
             'position' => ['required', 'string', 'max:50'],
             'daily_wage' => ['nullable', 'integer', 'min:0'],
@@ -77,7 +77,6 @@ class WorkerRequest extends FormRequest
     {
         return [
             'name.required' => 'Nama wajib diisi.',
-            'nik.required' => 'NIK wajib diisi.',
             'nik.unique' => 'NIK sudah terdaftar.',
             'position.required' => 'Jabatan wajib diisi.',
             'position.max' => 'Jabatan maksimal 50 huruf.',
