@@ -3,6 +3,8 @@
 use App\Models\Attendance;
 use App\Models\User;
 use App\Models\Worker;
+use App\Services\PayrollService;
+use Carbon\CarbonImmutable;
 
 beforeEach(function () {
     $this->actingAs(User::factory()->create());
@@ -73,6 +75,57 @@ it('shows which worker has an invalid row and saves nothing', function () {
 
     expect(session('errors')->all()[0])->toStartWith('Andi:')
         ->and(Attendance::count())->toBe(0);
+});
+
+it('fills a date range at once and the monthly payroll adds it up', function () {
+    $this->andi->update(['daily_wage' => 170000]);
+
+    $this->get(route('attendances.bulk', ['date' => '2026-11-01', 'date_to' => '2026-11-05', 'foreman' => $this->foreman->id]))
+        ->assertOk()->assertSee('(5 hari)');
+
+    $this->post(route('attendances.bulk.store'), [
+        'date' => '2026-11-01',
+        'date_to' => '2026-11-05',
+        'foreman' => $this->foreman->id,
+        'rows' => [$this->foreman->id => bulkRow(), $this->andi->id => bulkRow()],
+    ])->assertRedirect(route('attendances.recap', ['month' => '2026-11']))
+        ->assertSessionHas('success', fn ($m) => str_contains($m, '2 pekerja × 5 hari = 10 catatan'));
+
+    $payroll = app(PayrollService::class)->forWorker($this->andi, CarbonImmutable::parse('2026-11-01'));
+
+    expect(Attendance::count())->toBe(10)
+        ->and($payroll['days_present'])->toBe(5)
+        ->and($payroll['gross'])->toBe(5 * 170000);
+});
+
+it('can skip Sundays and keeps existing days unless asked to overwrite', function () {
+    // 1 November 2026 hari Minggu.
+    expect(CarbonImmutable::parse('2026-11-01')->isSunday())->toBeTrue();
+    Attendance::factory()->for($this->andi)->create(['date' => '2026-11-03', 'status' => 'sakit', 'session1_in' => null, 'session1_out' => null]);
+
+    $range = ['date' => '2026-11-01', 'date_to' => '2026-11-04', 'foreman' => $this->foreman->id, 'rows' => [$this->andi->id => bulkRow()]];
+
+    $this->post(route('attendances.bulk.store'), $range + ['skip_sunday' => '1'])
+        ->assertSessionHas('success', fn ($m) => str_contains($m, '1 catatan yang sudah ada dilewati'));
+
+    expect(Attendance::whereDate('date', '2026-11-01')->exists())->toBeFalse()
+        ->and(Attendance::count())->toBe(3)
+        ->and(Attendance::whereDate('date', '2026-11-03')->first()->status)->toBe('sakit');
+
+    $this->post(route('attendances.bulk.store'), $range + ['overwrite' => '1']);
+
+    expect(Attendance::count())->toBe(4)
+        ->and(Attendance::whereDate('date', '2026-11-03')->first()->status)->toBe('hadir');
+});
+
+it('limits a range to 31 days', function () {
+    $this->post(route('attendances.bulk.store'), [
+        'date' => '2026-10-01', 'date_to' => '2026-12-31',
+        'foreman' => $this->foreman->id,
+        'rows' => [$this->andi->id => bulkRow()],
+    ]);
+
+    expect(Attendance::count())->toBe(31);
 });
 
 it('ignores workers outside the chosen group', function () {

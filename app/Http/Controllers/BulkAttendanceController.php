@@ -6,6 +6,7 @@ use App\Http\Requests\AttendanceRequest;
 use App\Models\Attendance;
 use App\Models\Worker;
 use Carbon\CarbonImmutable;
+use Carbon\CarbonPeriod;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -26,23 +27,33 @@ class BulkAttendanceController extends Controller
         'ot_start' => '', 'ot_end' => '', 'work_location' => '', 'note' => '',
     ];
 
+    /** Rentang terpanjang sekali simpan (permintaan klien: isi tanggal 1–5 sekaligus, bisa sebulan). */
+    public const MAX_DAYS = 31;
+
     public function show(Request $request): View
     {
         $date = $this->date($request->query('date'));
+        $dateTo = $this->dateTo($date, $request->query('date_to'));
+        $isRange = ! $dateTo->equalTo($date);
         $group = (string) $request->query('foreman');
         $members = $group !== '' ? $this->members($group) : collect();
 
         $existing = Attendance::whereIn('worker_id', $members->pluck('id'))
-            ->whereDate('date', $date->toDateString())
+            ->whereBetween('date', [$date->toDateString(), $dateTo->toDateString()])
             ->get()
-            ->keyBy('worker_id');
+            ->groupBy('worker_id');
 
         return view('attendances.bulk', [
             'date' => $date,
+            'dateTo' => $dateTo,
+            'isRange' => $isRange,
+            'days' => $date->diffInDays($dateTo) + 1,
             'group' => $group,
             'foremen' => Worker::foremen()->active()->orderBy('name')->get(),
-            'rows' => $members->map(function (Worker $worker) use ($existing) {
-                $a = $existing->get($worker->id);
+            'rows' => $members->map(function (Worker $worker) use ($existing, $isRange) {
+                $records = $existing->get($worker->id, collect());
+                // Satu tanggal: tampilkan isian yang sudah ada. Rentang: mulai dari jam bawaan.
+                $a = $isRange ? null : $records->first();
 
                 $values = $a ? [
                     'status' => $a->status,
@@ -52,7 +63,7 @@ class BulkAttendanceController extends Controller
                     'work_location' => $a->work_location, 'note' => $a->note,
                 ] : self::DEFAULTS;
 
-                return ['worker' => $worker, 'values' => $values, 'exists' => (bool) $a];
+                return ['worker' => $worker, 'values' => $values, 'exists' => $records->count()];
             }),
         ]);
     }
@@ -61,11 +72,16 @@ class BulkAttendanceController extends Controller
     {
         $request->validate([
             'date' => ['required', 'date'],
+            'date_to' => ['nullable', 'date', 'after_or_equal:date'],
             'foreman' => ['required'],
             'rows' => ['array'],
-        ]);
+        ], ['date_to.after_or_equal' => 'Tanggal akhir harus sama atau setelah tanggal mulai.']);
 
         $date = $this->date($request->input('date'));
+        $dateTo = $this->dateTo($date, $request->input('date_to'));
+        $isRange = ! $dateTo->equalTo($date);
+        $overwrite = ! $isRange || $request->boolean('overwrite');
+        $skipSunday = $isRange && $request->boolean('skip_sunday');
         $members = $this->members((string) $request->input('foreman'))->keyBy('id');
         $selected = collect($request->input('rows', []))
             ->filter(fn ($row, $id) => ! empty($row['save']) && $members->has($id));
@@ -95,15 +111,62 @@ class BulkAttendanceController extends Controller
             return back()->withInput()->withErrors($errors);
         }
 
-        DB::transaction(function () use ($payloads, $date) {
+        $dates = collect(CarbonPeriod::create($date, $dateTo))
+            ->map(fn ($day) => CarbonImmutable::instance($day))
+            ->reject(fn (CarbonImmutable $day) => $skipSunday && $day->isSunday())
+            ->map(fn (CarbonImmutable $day) => $day->toDateString())
+            ->values();
+
+        $stats = DB::transaction(function () use ($payloads, $dates, $overwrite) {
+            $stats = ['saved' => 0, 'skipped' => 0];
+            $existing = Attendance::whereIn('worker_id', array_keys($payloads))
+                ->whereIn('date', $dates)
+                ->get()
+                ->keyBy(fn (Attendance $a) => $a->worker_id.'|'.$a->date->toDateString());
+
             foreach ($payloads as $workerId => $data) {
-                Attendance::updateOrCreate(['worker_id' => $workerId, 'date' => $date->toDateString()], $data);
+                foreach ($dates as $day) {
+                    $record = $existing->get($workerId.'|'.$day);
+                    if ($record && ! $overwrite) {
+                        $stats['skipped']++;
+
+                        continue;
+                    }
+                    $record
+                        ? $record->update($data)
+                        : Attendance::create($data + ['worker_id' => $workerId, 'date' => $day]);
+                    $stats['saved']++;
+                }
             }
+
+            return $stats;
         });
 
+        if (! $isRange) {
+            return redirect()
+                ->route('attendances.daily', ['date' => $date->toDateString()])
+                ->with('success', 'Presensi '.count($payloads).' pekerja disimpan.');
+        }
+
         return redirect()
-            ->route('attendances.daily', ['date' => $date->toDateString()])
-            ->with('success', 'Presensi '.count($payloads).' pekerja disimpan.');
+            ->route('attendances.recap', ['month' => $date->format('Y-m')])
+            ->with('success', sprintf(
+                'Presensi %s–%s disimpan: %d pekerja × %d hari = %d catatan.%s',
+                $date->format('d/m/Y'), $dateTo->format('d/m/Y'), count($payloads), $dates->count(), $stats['saved'],
+                $stats['skipped'] ? " {$stats['skipped']} catatan yang sudah ada dilewati." : '',
+            ));
+    }
+
+    /** Tanggal akhir rentang; kosong = satu hari. Dibatasi MAX_DAYS hari. */
+    private function dateTo(CarbonImmutable $from, ?string $value): CarbonImmutable
+    {
+        $to = $value ? $this->date($value) : $from;
+
+        if ($to->lessThan($from)) {
+            return $from;
+        }
+
+        return $to->min($from->addDays(self::MAX_DAYS - 1));
     }
 
     /** Mandor + anggota aktif. "none" = pekerja aktif yang belum punya mandor. */

@@ -7,14 +7,15 @@
 
 @section('content')
 <div class="heading">
-  <div><div class="eyebrow">KEHADIRAN</div><h2>Input Massal per Mandor</h2><p>Isi presensi satu kelompok mandor sekaligus. Jam bawaan 08:00–12:00 dan 13:00–17:00, cukup ubah yang berbeda.</p></div>
+  <div><div class="eyebrow">KEHADIRAN</div><h2>Input Massal per Mandor</h2><p>Isi presensi satu kelompok mandor sekaligus, untuk satu tanggal atau rentang tanggal (misal 1–5). Jam bawaan 08:00–12:00 dan 13:00–17:00, cukup ubah yang berbeda.</p></div>
   @include('attendances._tabs')
 </div>
 
 <div class="panel">
   <div class="panel-body" style="padding-top:18px">
     <form method="GET" action="{{ route('attendances.bulk') }}" class="toolbar">
-      <input type="date" name="date" value="{{ $date->toDateString() }}" required>
+      <label>Dari <input type="date" name="date" value="{{ $date->toDateString() }}" required></label>
+      <label>Sampai <input type="date" name="date_to" value="{{ $dateTo->toDateString() }}" title="Kosongkan atau samakan untuk satu hari. Maksimal 31 hari."></label>
       <select name="foreman" required>
         <option value="">Pilih kelompok mandor</option>
         @foreach ($foremen as $foreman)
@@ -31,10 +32,15 @@
   <form method="POST" action="{{ route('attendances.bulk.store') }}">
     @csrf
     <input type="hidden" name="date" value="{{ $date->toDateString() }}">
+    <input type="hidden" name="date_to" value="{{ $dateTo->toDateString() }}">
     <input type="hidden" name="foreman" value="{{ $group }}">
     <div class="panel">
       <div class="panel-head">
-        <div><h3>Presensi {{ $date->locale('id')->translatedFormat('l') }}, {{ Format::date($date) }}</h3><p>{{ $rows->count() }} pekerja · hapus centang untuk melewati pekerja</p></div>
+        @if ($isRange)
+          <div><h3>Presensi {{ Format::date($date) }} – {{ Format::date($dateTo) }} ({{ $days }} hari)</h3><p>{{ $rows->count() }} pekerja · jam di bawah dipakai untuk setiap tanggal · hapus centang untuk melewati pekerja</p></div>
+        @else
+          <div><h3>Presensi {{ $date->locale('id')->translatedFormat('l') }}, {{ Format::date($date) }}</h3><p>{{ $rows->count() }} pekerja · hapus centang untuk melewati pekerja</p></div>
+        @endif
         <div class="toolbar">
           <input id="bulkLocation" placeholder="Keterangan untuk semua">
           <button type="button" class="btn" onclick="document.querySelectorAll('.bulk-location').forEach(el => el.value = document.getElementById('bulkLocation').value)">Terapkan</button>
@@ -51,7 +57,7 @@
               @endphp
               <tr>
                 <td><input type="checkbox" name="rows[{{ $id }}][save]" value="1" @checked(old("rows.$id.save", old() ? null : 1))></td>
-                <td><b>{{ $row['worker']->isForeman() ? '★ ' : '' }}{{ $row['worker']->name }}</b>@if ($row['exists'])<br><span class="pill">sudah diisi</span>@endif</td>
+                <td><b>{{ $row['worker']->isForeman() ? '★ ' : '' }}{{ $row['worker']->name }}</b>@if ($row['exists'])<br><span class="pill">{{ $isRange ? $row['exists'].' hari sudah diisi' : 'sudah diisi' }}</span>@endif</td>
                 <td>
                   <select name="rows[{{ $id }}][status]">
                     @foreach (Attendance::STATUSES as $status => $label)
@@ -72,8 +78,20 @@
         </table>
       </div>
       @if ($rows->isNotEmpty())
-        <div class="panel-body"><div class="actions"><button class="btn primary">Simpan Presensi Kelompok</button></div>
-          <p class="hint">Presensi yang sudah ada pada tanggal ini akan diperbarui. Untuk Izin/Sakit/Alpa, jam diabaikan.</p></div>
+        <div class="panel-body">
+          @if ($isRange)
+            <div class="toolbar">
+              <label><input type="checkbox" name="skip_sunday" value="1" @checked(old('skip_sunday'))> Lewati hari Minggu</label>
+              <label><input type="checkbox" name="overwrite" value="1" @checked(old('overwrite'))> Timpa presensi yang sudah ada</label>
+            </div>
+          @endif
+          <div class="actions"><button class="btn primary">Simpan Presensi Kelompok</button></div>
+          @if ($isRange)
+            <p class="hint">Tanggal yang sudah punya presensi dilewati, kecuali "Timpa" dicentang. Hari dengan lembur atau tidak masuk bisa diubah satu per satu sesudahnya di Presensi & Lembur. Gaji tetap dihitung per hari lalu dijumlah per bulan.</p>
+          @else
+            <p class="hint">Presensi yang sudah ada pada tanggal ini akan diperbarui. Untuk Izin/Sakit/Alpa, jam diabaikan.</p>
+          @endif
+        </div>
       @endif
     </div>
   </form>
