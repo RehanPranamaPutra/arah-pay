@@ -253,7 +253,7 @@ class WorkerImport
             $iterator->setIterateOnlyExistingCells(true);
             foreach ($iterator as $cell) {
                 $index = Coordinate::columnIndexFromString($cell->getColumn()) - 1;
-                $cells[$index] = $cell->isFormula() ? $cell->getOldCalculatedValue() : $cell->getValue();
+                $cells[$index] = $cell->getDataType() === DataType::TYPE_FORMULA ? $cell->getOldCalculatedValue() : $cell->getValue();
             }
             $line = [];
             for ($i = 0, $max = $cells ? max(array_keys($cells)) : -1; $i <= $max; $i++) {

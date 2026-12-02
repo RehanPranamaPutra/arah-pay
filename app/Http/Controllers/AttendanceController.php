@@ -6,6 +6,7 @@ use App\Http\Requests\AttendanceRequest;
 use App\Models\Attendance;
 use App\Models\Setting;
 use App\Models\Worker;
+use App\Services\AttendanceImport;
 use App\Services\PayrollService;
 use App\Services\PeriodRecap;
 use App\Services\WorkReport;
@@ -17,6 +18,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
+use Throwable;
 
 class AttendanceController extends Controller
 {
@@ -148,6 +150,65 @@ class AttendanceController extends Controller
         } catch (\RuntimeException $e) {
             return back()->withErrors(['excel' => $e->getMessage()]);
         }
+    }
+
+    // --- Impor dari file gaji klien (lembar LAPORAN KERJA per pekerja): pratinjau dulu, lalu simpan ---
+
+    public function importUpload(Request $request, AttendanceImport $import): RedirectResponse
+    {
+        $request->validate([
+            'file' => ['required', 'file', 'max:10240', 'mimes:xlsx,xls'],
+        ], [
+            'file.required' => 'Pilih file Excel.',
+            'file.max' => 'Ukuran file maksimal 10 MB.',
+            'file.mimes' => 'Pilih file XLSX atau XLS.',
+        ]);
+
+        // Workbook klien berisi 100+ lembar; beri waktu lebih dari bawaan 30 detik.
+        @set_time_limit(180);
+
+        try {
+            $parsed = $import->parse($request->file('file')->getRealPath());
+        } catch (Throwable $e) {
+            return back()->withErrors(['file' => 'Impor gagal: '.$e->getMessage()]);
+        }
+
+        $request->session()->put('attendance_import', $parsed);
+
+        return redirect()->route('attendances.import.show');
+    }
+
+    public function importShow(Request $request): View|RedirectResponse
+    {
+        $parsed = $request->session()->get('attendance_import');
+
+        return $parsed
+            ? view('attendances.import', ['parsed' => $parsed])
+            : redirect()->route('attendances.index');
+    }
+
+    public function importConfirm(Request $request, AttendanceImport $import): RedirectResponse
+    {
+        $parsed = $request->session()->pull('attendance_import');
+
+        if (! $parsed) {
+            return redirect()->route('attendances.index');
+        }
+
+        $stats = $import->apply($parsed['rows']);
+        $month = substr(collect($parsed['rows'])->max('date'), 0, 7);
+
+        return redirect()->route('attendances.index', ['month' => $month])->with('success', sprintf(
+            'Impor presensi selesai. Baru: %d · Ditimpa: %d · Pekerja: %d · Nama tidak terdaftar: %d',
+            $stats['added'], $stats['updated'], $parsed['workers'], count($parsed['unknown']),
+        ));
+    }
+
+    public function importCancel(Request $request): RedirectResponse
+    {
+        $request->session()->forget('attendance_import');
+
+        return redirect()->route('attendances.index');
     }
 
     private function monthQuery(CarbonImmutable $month)

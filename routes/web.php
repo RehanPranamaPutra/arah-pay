@@ -43,6 +43,10 @@ Route::middleware('auth')->group(function () {
         Route::get('/', 'index')->name('index');
         Route::post('/', 'store')->name('store');
         Route::get('/ekspor', 'export')->name('export');
+        Route::post('/impor', 'importUpload')->name('import');
+        Route::get('/impor', 'importShow')->name('import.show');
+        Route::post('/impor/simpan', 'importConfirm')->name('import.confirm');
+        Route::post('/impor/batal', 'importCancel')->name('import.cancel');
         Route::get('/harian', 'daily')->name('daily');
         Route::get('/massal', [BulkAttendanceController::class, 'show'])->name('bulk');
         Route::post('/massal', [BulkAttendanceController::class, 'store'])->name('bulk.store');

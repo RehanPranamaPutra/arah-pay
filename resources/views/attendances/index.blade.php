@@ -63,11 +63,18 @@
 <div class="panel">
   <div class="panel-head">
     <div><h3>Daftar Presensi</h3><p>Periode {{ Month::label($month) }} · {{ $rows->count() }} catatan</p></div>
+    <div class="toolbar">
     <form method="GET" action="{{ route('attendances.index') }}" class="toolbar">
       <input type="month" name="month" value="{{ Month::key($month) }}" onchange="this.form.submit()">
       <input name="q" value="{{ $search }}" placeholder="Cari nama pekerja">
       <a class="btn" href="{{ route('attendances.export', ['month' => Month::key($month)]) }}">Ekspor CSV</a>
     </form>
+    <form method="POST" action="{{ route('attendances.import') }}" enctype="multipart/form-data" title="File gaji dengan lembar LAPORAN KERJA per pekerja">
+      @csrf
+      <label class="btn" for="attendanceFile">Impor Excel</label>
+      <input id="attendanceFile" name="file" type="file" accept=".xlsx,.xls" hidden onchange="this.form.submit()">
+    </form>
+    </div>
   </div>
   <div class="tablewrap">
     <table>

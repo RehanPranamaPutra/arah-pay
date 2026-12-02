@@ -9,6 +9,7 @@ use PhpOffice\PhpSpreadsheet\Style\Border;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
+use ZipArchive;
 
 /** Bantuan kecil untuk ekspor/impor Excel (phpoffice/phpspreadsheet). */
 class Spreadsheet
@@ -18,6 +19,38 @@ class Spreadsheet
         if (! class_exists(IOFactory::class)) {
             throw new RuntimeException('Paket Excel (phpoffice/phpspreadsheet) belum terpasang. Jalankan: composer require phpoffice/phpspreadsheet');
         }
+    }
+
+    /**
+     * Salinan .xlsx tanpa pengaturan lebar/gaya kolom (<cols>). Workbook klien menandai
+     * kolom 32–16384 di tiap lembar; PhpSpreadsheet membuat 16 ribu objek kolom per
+     * lembar sehingga 100+ lembar butuh lebih dari satu menit. Isi sel tidak berubah.
+     * Mengembalikan path salinan (hapus setelah dipakai) atau null jika bukan .xlsx.
+     */
+    public static function copyWithoutColumnStyles(string $path): ?string
+    {
+        $source = new ZipArchive;
+        if ($source->open($path) !== true) {
+            return null;
+        }
+
+        $copy = tempnam(sys_get_temp_dir(), 'xlsx');
+        $target = new ZipArchive;
+        $target->open($copy, ZipArchive::OVERWRITE);
+
+        for ($i = 0; $i < $source->numFiles; $i++) {
+            $name = $source->getNameIndex($i);
+            $content = $source->getFromIndex($i);
+            if (str_starts_with($name, 'xl/worksheets/') && str_ends_with($name, '.xml')) {
+                $content = preg_replace('#<cols>.*?</cols>#s', '', $content);
+            }
+            $target->addFromString($name, $content);
+        }
+
+        $source->close();
+        $target->close();
+
+        return $copy;
     }
 
     public static function download(Book $book, string $filename): StreamedResponse
