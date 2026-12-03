@@ -14,8 +14,11 @@ use App\Support\Format;
 use App\Support\Month;
 use App\Support\Spreadsheet;
 use Carbon\CarbonImmutable;
+use Carbon\CarbonPeriod;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
@@ -61,6 +64,10 @@ class AttendanceController extends Controller
 
     public function store(AttendanceRequest $request): RedirectResponse
     {
+        if ($request->isRange()) {
+            return $this->storeRange($request);
+        }
+
         $attendance = Attendance::create($this->payload($request));
 
         return redirect()
@@ -219,9 +226,48 @@ class AttendanceController extends Controller
             ->orderBy('worker_id');
     }
 
+    /**
+     * Satu input untuk rentang tanggal (misal 1/7–15/7): satu catatan per hari dengan jam yang sama.
+     * Gaji tetap dihitung per hari lalu dijumlah per bulan. Tanggal yang sudah terisi tidak ditimpa.
+     */
+    private function storeRange(AttendanceRequest $request): RedirectResponse
+    {
+        $data = $this->payload($request);
+        $from = CarbonImmutable::parse($data['date']);
+        $to = CarbonImmutable::parse($request->validated('date_to'));
+        $skipSunday = $request->boolean('skip_sunday');
+
+        $dates = collect(CarbonPeriod::create($from, $to))
+            ->reject(fn ($day) => $skipSunday && $day->isSunday())
+            ->map(fn ($day) => $day->toDateString());
+
+        $existing = Attendance::where('worker_id', $data['worker_id'])
+            ->whereIn('date', $dates)
+            ->pluck('date')
+            ->map(fn ($date) => $date->toDateString());
+
+        $new = $dates->diff($existing);
+
+        DB::transaction(function () use ($new, $data) {
+            foreach ($new as $day) {
+                Attendance::create(['date' => $day] + $data);
+            }
+        });
+
+        $worker = Worker::find($data['worker_id']);
+        $message = sprintf('Presensi %s %s–%s disimpan: %d hari.', $worker->name, $from->format('d/m/Y'), $to->format('d/m/Y'), $new->count());
+        if ($existing->isNotEmpty()) {
+            $message .= ' Dilewati karena sudah ada: '.$existing->map(fn ($d) => Format::date($d))->implode(', ').'.';
+        }
+
+        return redirect()
+            ->route('attendances.index', ['month' => $from->format('Y-m')])
+            ->with('success', $message);
+    }
+
     private function payload(AttendanceRequest $request): array
     {
-        $data = $request->validated();
+        $data = Arr::except($request->validated(), 'date_to');
         $data['is_late'] = Attendance::detectLate($data);
 
         return $data;

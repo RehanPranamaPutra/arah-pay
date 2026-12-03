@@ -25,7 +25,17 @@
       @csrf
       @if ($a) @method('PUT') @endif
       <div class="formgrid">
-        <div class="field"><label>Tanggal *</label><input type="date" name="date" value="{{ old('date', $a?->date->toDateString() ?? now()->toDateString()) }}" required></div>
+        @if ($a)
+          <div class="field"><label>Tanggal *</label><input type="date" name="date" value="{{ old('date', $a->date->toDateString()) }}" required></div>
+        @else
+          <div class="field"><label>Tanggal * <span style="font-weight:400">(s/d boleh kosong untuk 1 hari)</span></label>
+            <div style="display:flex;gap:6px;align-items:center">
+              <input type="date" name="date" value="{{ old('date', now()->toDateString()) }}" required aria-label="Dari tanggal">
+              <span>s/d</span>
+              <input type="date" name="date_to" value="{{ old('date_to') }}" aria-label="Sampai tanggal" title="Maksimal 31 hari">
+            </div>
+          </div>
+        @endif
         <div class="field"><label>Pekerja *</label>
           <select name="worker_id" required>
             <option value="">Pilih pekerja</option>
@@ -52,11 +62,14 @@
         <div class="field"><label>Total jam (otomatis)</label><input id="hoursPreview" readonly tabindex="-1"></div>
       </div>
       <div class="actions">
+        @unless ($a)
+          <label><input type="checkbox" name="skip_sunday" value="1" @checked(old('skip_sunday'))> Lewati hari Minggu (jika pakai rentang)</label>
+        @endunless
         <button class="btn primary">{{ $a ? 'Simpan Perubahan' : 'Simpan Presensi' }}</button>
         <a class="btn" href="{{ route('attendances.index', ['month' => Month::key($month)]) }}">Bersihkan</a>
       </div>
     </form>
-    <p class="hint">Jam kerja dihitung otomatis dari Sesi I + Sesi II (istirahat tidak dihitung), maksimal {{ Format::number($capHours) }} jam sehari; kelebihannya dihitung lembur. Jam lembur dicatat terpisah dan boleh melewati tengah malam. Untuk Izin/Sakit/Alpa, jam tidak perlu diisi.</p>
+    <p class="hint">Jam kerja dihitung otomatis dari Sesi I + Sesi II (istirahat tidak dihitung), maksimal {{ Format::number($capHours) }} jam sehari; kelebihannya dihitung lembur. Jam lembur dicatat terpisah dan boleh melewati tengah malam. Untuk Izin/Sakit/Alpa, jam tidak perlu diisi.@unless ($a) Isi "Sampai tanggal" untuk mencatat beberapa hari sekaligus (misal 01/07–15/07) dengan jam yang sama; tanggal yang sudah terisi dilewati. Gaji tetap dihitung per hari lalu dijumlah per bulan.@endunless</p>
   </div>
 </div>
 

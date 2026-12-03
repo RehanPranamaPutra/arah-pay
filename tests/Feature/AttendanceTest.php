@@ -3,6 +3,9 @@
 use App\Models\Attendance;
 use App\Models\User;
 use App\Models\Worker;
+use App\Services\PayrollService;
+use App\Services\WorkReport;
+use Carbon\CarbonImmutable;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 
 beforeEach(function () {
@@ -34,6 +37,41 @@ it('allows only one attendance per worker per date', function () {
 
     $this->post(route('attendances.store'), attendanceInput(['worker_id' => $this->worker->id]))
         ->assertSessionHasErrors('worker_id');
+});
+
+it('stores a date range in one input and the month payroll adds it up', function () {
+    // Permintaan klien: input sekali untuk 1/7/2026–15/7/2026.
+    Attendance::factory()->for($this->worker)->create(['date' => '2026-07-10', 'status' => 'sakit', 'session1_in' => null, 'session1_out' => null]);
+
+    $this->post(route('attendances.store'), attendanceInput([
+        'worker_id' => $this->worker->id, 'date' => '2026-07-01', 'date_to' => '2026-07-15',
+    ]))->assertRedirect(route('attendances.index', ['month' => '2026-07']))
+        ->assertSessionHas('success', 'Presensi M. Ali 01/07/2026–15/07/2026 disimpan: 14 hari. Dilewati karena sudah ada: 10/07/2026.');
+
+    $payroll = app(PayrollService::class)->forWorker($this->worker, CarbonImmutable::parse('2026-07-01'));
+
+    expect(Attendance::count())->toBe(15)
+        ->and(Attendance::whereDate('date', '2026-07-10')->first()->status)->toBe('sakit')
+        ->and($payroll['days_present'])->toBe(14)
+        ->and($payroll['gross'])->toBe(14 * 170000);
+});
+
+it('can skip Sundays in a date range and rejects ranges over 31 days', function () {
+    // 5 dan 12 Juli 2026 hari Minggu.
+    $this->post(route('attendances.store'), attendanceInput([
+        'worker_id' => $this->worker->id, 'date' => '2026-07-01', 'date_to' => '2026-07-15', 'skip_sunday' => '1',
+    ]))->assertSessionHasNoErrors();
+
+    expect(Attendance::count())->toBe(13)
+        ->and(Attendance::whereDate('date', '2026-07-05')->exists())->toBeFalse();
+
+    $this->post(route('attendances.store'), attendanceInput([
+        'worker_id' => $this->worker->id, 'date' => '2026-08-01', 'date_to' => '2026-09-15',
+    ]))->assertSessionHasErrors(['date_to' => 'Rentang tanggal maksimal 31 hari.']);
+
+    $this->post(route('attendances.store'), attendanceInput([
+        'worker_id' => $this->worker->id, 'date' => '2026-08-10', 'date_to' => '2026-08-01',
+    ]))->assertSessionHasErrors('date_to');
 });
 
 it('marks late arrival but keeps paying the session hours', function () {
@@ -88,7 +126,7 @@ it('lays out the work report like the client example', function () {
         'date' => '2026-10-01', 'ot_start' => '17:00', 'ot_end' => '20:00', 'work_location' => 'Bintan',
     ]);
 
-    $report = app(\App\Services\WorkReport::class)->build($this->worker, \Carbon\CarbonImmutable::parse('2026-10-01'));
+    $report = app(WorkReport::class)->build($this->worker, CarbonImmutable::parse('2026-10-01'));
     $first = $report['rows'][0];
     $empty = $report['rows'][1];
 
